@@ -1,6 +1,6 @@
 # Distribution-Free Conformal Test-Time Adaptation and Dynamic Early-Exit Networks for Safe Edge Vision
 
-**Yagnesh Kumar Koduru**  
+**Koduru Yagnesh Kumar**  
 *Independent Researcher*  
 *Email: yagneshkumarkoduru@gmail.com*
 
