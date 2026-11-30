@@ -5,6 +5,7 @@ authors:
   - family-names: "Koduru"
     given-names: "Yagnesh Kumar"
     affiliation: "Independent Researcher"
+  - name: "Sanjay P.L.V.V"
 date-released: 2026-09-04
 repository-code: "https://github.com/yagneshkumarkoduru/Edge-Food-Vision-ResNet50"
 license: "MIT"
