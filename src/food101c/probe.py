@@ -27,17 +27,14 @@ LAMBDAS = [10.0 ** e for e in np.arange(-6.0, 0.01, 0.5)]
 
 
 @torch.no_grad()
-def extract(files_or_cache, nets, device, bs=200):
-    """Penultimate features for each net in `nets` from one decode pass."""
-    if isinstance(files_or_cache, np.ndarray):
-        arr = files_or_cache
-        n = arr.shape[0]
-        batches = ((torch.from_numpy(np.ascontiguousarray(arr[i:i + bs])), None) for i in range(0, n, bs))
-    else:
-        dl = torch.utils.data.DataLoader(data.EvalImages(files_or_cache), batch_size=bs, num_workers=12)
-        batches = dl
+def extract(arr, nets, device, bs=200):
+    """Penultimate features for each net in `nets` from a uint8 cache; a 256 cache is
+    center-cropped to 224 (identical to the eval preprocessing)."""
+    n = arr.shape[0]
+    off = (arr.shape[-1] - 224) // 2
     feats = {k: [] for k in nets}
-    for x, _ in batches:
+    for i in range(0, n, bs):
+        x = torch.from_numpy(np.ascontiguousarray(arr[i:i + bs, :, off:off + 224, off:off + 224]))
         x = data.normalize(x.to(device, non_blocking=True).float() / 255.0)
         x = x.to(memory_format=torch.channels_last)
         with torch.autocast("cuda", dtype=torch.float16):
@@ -89,7 +86,7 @@ def main():
                 net = resnet50(wname, num_classes=None)
                 net.fc = nn.Identity()
                 nets[wname] = net.eval().to(device).to(memory_format=torch.channels_last)
-            ftr = extract(sp["train_full"][0], nets, device)
+            ftr = extract(data.build_cache("train_full")[0], nets, device)
             fte = extract(test_arr, nets, device)
         np.savez(fpath, trV1=ftr["V1"], trV2=ftr["V2"], teV1=fte["V1"], teV2=fte["V2"],
                  ytr=sp["train_full"][1], yte=test_y)
