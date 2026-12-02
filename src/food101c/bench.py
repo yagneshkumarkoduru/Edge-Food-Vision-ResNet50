@@ -188,6 +188,7 @@ def tune_rtc(st, kind, tau_D, t_atc, fit="val", rule="A"):
     model = lf.RTC(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)
     # ablation and prior-art regression baselines, fitted on exactly the same rows / window
     extras = {"rtc_mse": lf.RTCMSE(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)}
+    extras["sac_cp"] = lf.SACCP(ALPHA, W).fit([(P[nc:], ys[nc:]) for k, (P, ys, nc) in streams.items()])
     conf_src = float(st.calibration(fit)[0].max(1).mean())
     for bk in ["chr-", "dcr"]:
         b = lf.RegressedThresholdBaseline(bk, tau_D, conf_src, W)

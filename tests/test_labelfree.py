@@ -132,3 +132,14 @@ def test_mlp_regression_and_rtc_mse_fit():
     r = lf.RTCMSE(0.5, 0.0, ALPHA, 256, None).fit(X, y, w)
     Xs = np.concatenate([np.ones((400, 1)), (X - r.mu) / r.sd], 1)
     assert np.allclose(Xs @ r.beta, y, atol=1e-8)
+
+
+def test_sac_cp_picks_matching_surrogate():
+    rng = np.random.default_rng(7)
+    sur = [synth(2000, s, rng) for s in (3.0, 2.0, 1.2)]
+    m = lf.SACCP(ALPHA, 512).fit(sur)
+    P, y = synth(1024, 1.2, rng)
+    tau = m.tau(P)
+    assert np.allclose(tau, m.taus[2])
+    cov, _ = lf.eval_sets(P, y, tau)
+    assert abs(cov.mean() - (1 - ALPHA)) < 0.04

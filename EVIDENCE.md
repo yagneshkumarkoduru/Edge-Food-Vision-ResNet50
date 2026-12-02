@@ -544,3 +544,81 @@ Ablations that isolate our part (campaign 1, protocol A, section 8.3):
   windows and training shifts. Until those numbers exist, the claim that our
   quantile selection, rather than threshold regression as such, drives the gain
   is unproven.
+
+### 8.8 Prior-art checks for the next mechanism (2026-12-02, no code, no spend)
+
+**SRC (render the labeled calibration images under a degradation estimated from the
+unlabeled test window, then recalibrate): stopped, mechanism covered.**
+- Salvador et al., arXiv 2106.03762 (2021), Surrogate Adaptive Calibration:
+  labeled surrogate calibration sets are made by corrupting clean calibration
+  data (held-out pixelate, 6 levels), and the surrogate whose mean max-softmax is
+  closest to the unlabeled target is used for temperature scaling. Replacing the
+  temperature with a split-CP threshold is an obvious step, and SRC's
+  pixel-statistic matching is a refinement of the same mechanism. Their method
+  is now a baseline here (`labelfree.SACCP`, "sac_cp", with the training-only
+  shift conditions as surrogates).
+- Doula, "Conformal Calibration Transfer", arXiv 2609.10737 (ICML 2026): TCC
+  transports labeled calibration data into the target space with a map learned
+  from PAIRED clean/corrupted images, then a KS-based conservative or weighted
+  correction. It needs pairs, which our setting does not have. Their reference
+  numbers (alpha 0.1, 20 conditions, their models and protocol, not comparable to
+  ours): CIFAR-100-C oracle 0.89 (37.6), TCC-KS 0.92 (44.4), weighted-TCC 0.89
+  (37.2), WCP 0.92 (43.9); Tiny-ImageNet-C oracle 0.90 (69.7), TCC-KS 0.93 (86.3),
+  weighted-TCC 0.90 (69.7), WCP 0.93 (88.5).
+
+**Proxy-feedback online conformal (candidate): no close precedent found, but its
+coupling step is in the regression family above.** Searches: conformal with
+rotation / jigsaw / contrastive proxy tasks, online / ACI, test time, label-free
+coverage. Closest work:
+- Seedat et al., ICML 2023 (arXiv 2302.12238): self-supervised pretext-task error
+  as an extra input to the nonconformity score. Exchangeable setting; not online,
+  not shift.
+- CPATTA, arXiv 2509.25692: an online multiplicative update driven by "pseudo
+  coverage" computed with the model's OWN predicted labels, plus a human-label
+  budget. It has no self-supervised task and no guarantee.
+- CoFact, ICLR 2026: online covariate shift without labels via online density
+  ratios (reweighting, not proxy feedback).
+- Deng, Gould, Zheng, ICML 2021: rotation-prediction accuracy correlates linearly
+  with classification accuracy across synthetic shifts (offline accuracy
+  regression).
+- Sun et al., ICML 2020 (test-time training): the rotation task is used for
+  adaptation, not for calibration.
+
+Derivation and the assumption it needs (written before any code):
+- Setup. A frozen backbone has two heads: the main head p(y | x) and a proxy head
+  p(r | T_r x) over a known transformation set (r in {0, 90, 180, 270} degree
+  rotations). At test time we choose r ourselves, so the proxy label is exact and
+  free. Scores: main s(x, y) = 1 - p_y(x); proxy s'(x, r) = 1 - p_r(T_r x).
+- Step 1 (exact, distribution-free). Run quantile tracking / ACI on the proxy
+  stream with its true labels. For any sequence, with step gamma and bounded
+  scores, the long-run proxy miscoverage satisfies
+  |mean_t err'_t - alpha'| <= (B + gamma) / (gamma T)
+  (Gibbs and Candes 2021; Angelopoulos et al. 2023). In a stationary segment, q'_t
+  also concentrates near the (1 - alpha') quantile Q'_t of the proxy scores, up to
+  a tracking error delta_t that shrinks with gamma and the segment length.
+- Step 2 (the assumption). Quantile coupling: across the shift family there is
+  one monotone map phi with Q_t(1 - alpha) = phi(Q'_t(1 - alpha')) + e_t, where
+  |e_t| <= eps. Q_t is the main-task true-label score quantile. In words: how hard
+  the shift makes the proxy task determines how hard it makes the main task.
+  phi is learned on the training-only shifts (the same data RTC uses). The
+  assumption cannot be verified without labels. Deng et al. 2021 give empirical
+  support for an accuracy-level version.
+- Step 3 (consequence). Set q_t = phi(q'_t) + m, with a margin m. If phi is
+  L-Lipschitz and the main score density is bounded by f_max near Q_t, then the
+  main-task miscoverage at time t is at most
+  alpha + f_max (L delta_t + eps - m)_+.
+  So the main guarantee holds exactly when m >= L delta_t + eps. The only
+  non-verifiable term is eps, the coupling misspecification.
+- What would be new, and what would not:
+  - Not new: phi is a learned map from an unlabeled statistic to the threshold,
+    the same family as Yilmaz and Heckel's regression baselines and Deng et al.
+  - New: the statistic is a proxy quantile tracked ONLINE with exact labels, which
+    gives (i) a distribution-free guarantee on the proxy side, (ii) an explicit
+    error decomposition whose only unverifiable term is eps, and (iii) drift
+    reaction without labels.
+  - Risk: the gain over RTC (which already uses ATC and entropy statistics) may be
+    small. The proxy also needs four extra rotated forward passes per image (an
+    edge cost to report).
+- Decision rule fixed in advance. Build only after approval. Ship as "ours" only
+  if, against RTC on identical logits, it improves worst-condition coverage or set
+  size by a margin larger than the seed spread on Food-101-C under protocol B.

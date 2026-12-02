@@ -380,3 +380,32 @@ class RTCMSE(RTC):
         sw = np.sqrt(weights / weights.sum())
         self.beta = np.linalg.lstsq(X * sw[:, None], targets * sw, rcond=None)[0]
         return self
+
+
+class SACCP:
+    """Prior art adapted to conformal: Surrogate Adaptive Calibration (Salvador et al.,
+    arXiv 2106.03762) builds labeled surrogate calibration sets by corrupting the clean
+    calibration data and picks the surrogate whose mean max-softmax is closest to the
+    unlabeled target's. They then fit a temperature; here the split-CP threshold of the
+    chosen surrogate is used instead. Surrogates: the clean set plus every training-only
+    shift condition (a richer surrogate family than their single held-out corruption).
+    Target statistic: mean max-softmax on the same sliding window as the other methods."""
+
+    def __init__(self, alpha, window, batch=64):
+        self.alpha, self.window, self.batch = alpha, window, batch
+
+    def fit(self, surrogates):
+        """surrogates: list of (P [n, K], labels [n]) labeled surrogate calibration sets."""
+        self.mu = np.array([P.max(1).mean() for P, y in surrogates])
+        self.taus = np.array([split_tau(P[np.arange(len(y)), y], self.alpha) for P, y in surrogates])
+        return self
+
+    def tau(self, P):
+        m = P.max(1)
+        T = P.shape[0]
+        out = np.empty(T)
+        for b0 in range(0, T, self.batch):
+            b1 = min(b0 + self.batch, T)
+            mu_t = m[max(0, b1 - self.window):b1].mean()
+            out[b0:b1] = self.taus[int(np.argmin(np.abs(self.mu - mu_t)))]
+        return out
