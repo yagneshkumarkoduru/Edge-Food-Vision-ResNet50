@@ -107,3 +107,28 @@ def test_protocol_b_pool_disjoint_from_every_evaluation_stream():
         assert len(np.intersect1d(pool, ev)) == 0
         assert len(np.intersect1d(fit, ev)) == 0
         assert np.isin(fit, pool).all()
+
+
+def test_qtc_no_shift_and_shift_direction():
+    rng = np.random.default_rng(5)
+    Pc, yc = synth(3000, 3.0, rng)
+    ptc = Pc[np.arange(len(yc)), yc]
+    tau_D = lf.split_tau(ptc, ALPHA)
+    P_same, _ = synth(1024, 3.0, rng)
+    P_hard, _ = synth(1024, 1.2, rng)
+    t_same = lf.qtc_tau(P_same, Pc, ptc, ALPHA, 64, 512)
+    t_hard = lf.qtc_tau(P_hard, Pc, ptc, ALPHA, 64, 512)
+    assert abs(np.median(t_same) - tau_D) < 0.05
+    assert np.median(t_hard) < np.median(t_same)          # harder target -> lower threshold -> bigger sets
+
+
+def test_mlp_regression_and_rtc_mse_fit():
+    rng = np.random.default_rng(6)
+    X = rng.normal(size=(400, 3))
+    y = 0.5 * X[:, 0] - 0.2 * X[:, 1] + 0.1
+    w = np.ones(400)
+    m = lf.MLPReg(iters=1500).fit(X, y, w)
+    assert np.mean((m.predict(X) - y) ** 2) < 0.01
+    r = lf.RTCMSE(0.5, 0.0, ALPHA, 256, None).fit(X, y, w)
+    Xs = np.concatenate([np.ones((400, 1)), (X - r.mu) / r.sd], 1)
+    assert np.allclose(Xs @ r.beta, y, atol=1e-8)

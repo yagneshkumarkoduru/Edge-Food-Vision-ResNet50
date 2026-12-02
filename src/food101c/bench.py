@@ -56,7 +56,8 @@ ALPHA = 0.10
 #   testpool      : calibration + fitting on the clean test pool disjoint from every evaluation
 #                   stream (streams.calibration_pool), selection rule B (worst-case aware)
 #   testpool_ruleA: the testpool protocol with rule A (ablation of the rule change)
-PROTOCOLS = {"val": ("val", "A"), "testpool": ("testcal", "B"), "testpool_ruleA": ("testcal", "A")}
+PROTOCOLS = {"val": ("val", "A"), "val_v2": ("val", "A"), "testpool": ("testcal", "B"),
+             "testpool_ruleA": ("testcal", "A")}   # val_v2: protocol A rerun with the prior-art baselines added
 WINDOWS = [256, 512, 1024]
 RHOS = [0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]
 GAMMAS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05]
@@ -185,13 +186,26 @@ def tune_rtc(st, kind, tau_D, t_atc, fit="val", rule="A"):
     t = np.concatenate([rows[(W, k)][1] for k in cl])
     wts = np.concatenate([np.full(len(rows[(W, k)][1]), 1.0 / max(1, len(rows[(W, k)][1]))) for k in cl])
     model = lf.RTC(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)
+    # ablation and prior-art regression baselines, fitted on exactly the same rows / window
+    extras = {"rtc_mse": lf.RTCMSE(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)}
+    conf_src = float(st.calibration(fit)[0].max(1).mean())
+    for bk in ["chr-", "dcr"]:
+        b = lf.RegressedThresholdBaseline(bk, tau_D, conf_src, W)
+        Fb, tb = [], []
+        for k, (P, ys, nc) in streams.items():
+            pt = P[np.arange(len(ys)), ys][nc:]
+            f_, t_ = lf.training_rows(b.features(P), nc, BATCH, W, pt, ALPHA)
+            Fb.append(f_)
+            tb.append(lf.sigmoid(t_))
+        wb = np.concatenate([np.full(len(x), 1.0 / max(1, len(x))) for x in tb])
+        extras[bk] = b.fit(np.concatenate(Fb), np.concatenate(tb), wb)
     summary = {"chosen": {"window": W, "rho": rho, "feasible": bool(feas)},
                "rule": rule, "rule_text": select.__doc__, "fit_split": fit,
                "beta": model.beta.tolist(), "feature_names": lf.FEATURE_NAMES,
                "feature_mu": model.mu.tolist(), "feature_sd": model.sd.tolist(),
                "grid": [{k: v for k, v in g.items() if k != "per_condition"} for g in grid],
                "chosen_per_condition_lofo": pick["per_condition"]}
-    return model, summary
+    return model, summary, extras
 
 
 def tune_feedback(st, tau_D, cal_pt, fit="val"):
@@ -234,7 +248,8 @@ def tune_feedback(st, tau_D, cal_pt, fit="val"):
 # test
 # ----------------------------------------------------------------------------
 
-def run_test(st, tau_D, t_atc, cal, rtc_models, fb):
+def run_test(st, tau_D, t_atc, cal, rtc_models, fb, extras=None):
+    extras = extras or {}
     P_cal, y_cal, pt_cal = cal
     cal_scores = 1.0 - pt_cal
     q0 = 1.0 - tau_D
@@ -251,11 +266,14 @@ def run_test(st, tau_D, t_atc, cal, rtc_models, fb):
             "ecp2": lf.ecp_tau(P, tau_D, ALPHA, BATCH, 2),
             "wcp": lf.wcp_tau(P, P_cal, pt_cal, ALPHA, BATCH, seed=st.seed),
             "rtc": rtc_models["src"].tau(P),
+            "qtc": lf.qtc_tau(P, P_cal, pt_cal, ALPHA, BATCH, rtc_models["src"].window),
             "ctta_legacy": 1.0 - co.legacy_tracker(pt[None], q0, ALPHA, 0.01)[0],
             "ctta_fixed": 1.0 - co.run_qtrack(pt[None], q0, ALPHA, fb["ctta_fixed"]["gamma"])[0],
             "aci": 1.0 - co.run_aci(pt[None], cal_scores, ALPHA, fb["aci"]["gamma"])[0],
             "dtaci": 1.0 - co.run_dtaci(pt[None], cal_scores, ALPHA, I=fb["dtaci"]["I"])[0],
         }
+        for nm, mdl in extras.get("src", {}).items():
+            taus[nm] = mdl.tau(P)
         o = np.full(len(ys), tau_D)
         o[nc:] = np.quantile(pt[nc:], ALPHA)
         taus["oracle"] = o
@@ -275,6 +293,10 @@ def run_test(st, tau_D, t_atc, cal, rtc_models, fb):
                 "rtc_eta": rtc_models["eta"].tau(Pe) if "eta" in rtc_models else None,
                 "oracle_eta": o,
             }
+            if "eta" in rtc_models:
+                taus_e["qtc_eta"] = lf.qtc_tau(Pe, P_cal, pt_cal, ALPHA, BATCH, rtc_models["eta"].window)
+            for nm, mdl in extras.get("eta", {}).items():
+                taus_e[nm + "_eta"] = mdl.tau(Pe)
             for m, tau in taus_e.items():
                 if tau is not None:
                     r[m] = metrics(*lf.eval_sets(Pe, ye, tau), nce)
@@ -339,20 +361,20 @@ def main():
                             else "clean test pool disjoint from every evaluation stream (streams.calibration_pool)",
                             "n": int(len(cal[1])), "in_sample_coverage": cov_cal}}
     if args.mode == "tune":
-        models, summ = {}, {}
+        models, summ, extras = {}, {}, {}
         kinds = ["src"] + ([] if args.no_eta else ["eta"])
         for kind in kinds:
-            models[kind], summ[kind] = tune_rtc(st, kind, tau_D, t_atc, fit, rule)
+            models[kind], summ[kind], extras[kind] = tune_rtc(st, kind, tau_D, t_atc, fit, rule)
         chosen, rows = tune_feedback(st, tau_D, cal[2], fit)
         with open(pkl, "wb") as f:
-            pickle.dump({"rtc": models, "feedback": chosen}, f)
+            pickle.dump({"rtc": models, "feedback": chosen, "extras": extras}, f)
         write_json({"experiment": "bench_tune", **base, "rtc": summ, "feedback_chosen": chosen,
                     "feedback_grid": rows, "protocol": __doc__, "runtime_s": time.time() - t0},
                    f"results/food101c/bench_tune_{tag}.json")
         return
     with open(pkl, "rb") as f:
         tuned = pickle.load(f)
-    res = run_test(st, tau_D, t_atc, cal, tuned["rtc"], tuned["feedback"])
+    res = run_test(st, tau_D, t_atc, cal, tuned["rtc"], tuned["feedback"], tuned.get("extras", {}))
     summ = summarize(res)
     for m, d in sorted(summ.items(), key=lambda kv: kv[0]):
         print(f"{m:12s} cov {d['mean_coverage']:.4f} size {d['mean_set_size']:.2f} min {d['min_coverage']:.3f} "

@@ -48,7 +48,7 @@ stage "r50 pool logits"
 python -m src.food101c.make_logits --ckpt "$R" --seeds "$SEED" --splits testcal
 stage "r50 pool eta"
 python -m src.food101c.eta_streams --ckpt "$R" --split testcal --seeds "$SEED"
-for PR in testpool testpool_ruleA; do
+for PR in testpool testpool_ruleA val_v2; do
   stage "r50 bench $PR"
   python -m src.food101c.bench --mode tune --ckpt "$R" --seed "$SEED" --protocol $PR
   python -m src.food101c.bench --mode test --ckpt "$R" --seed "$SEED" --protocol $PR

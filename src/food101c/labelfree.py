@@ -248,3 +248,135 @@ def training_rows(F, n_clean, batch, window, p_true_shift, alpha):
     ok = b_end - window >= n_clean
     target = logit(np.quantile(p_true_shift, alpha))
     return F[ok], np.full(ok.sum(), target)
+
+
+# ----------------------------------------------------------------------------
+# Prior-art label-free threshold predictors (Yilmaz and Heckel, arXiv 2210.04166):
+#   QTC (their method): closed-form quantile matching on max-softmax scores, then
+#       source calibration at the estimated miscoverage beta.
+#   CHR- / DCR (their regression baselines, after Guillory et al. 2021 and Deng and
+#       Zheng 2021): a 4-layer ReLU MLP maps a statistic of the unlabeled scores to the
+#       conformal threshold, fitted by MSE on labeled synthetic shifts.
+# Streaming use here: statistics on the same sliding window as RTC.
+# ----------------------------------------------------------------------------
+
+def qtc_tau(P, P_cal, p_true_cal, alpha, batch, window):
+    """QTC (Eq. 6-9 of arXiv 2210.04166) per batch on a sliding window of target scores."""
+    s_src = P_cal.max(1)
+    s_tgt = P.max(1)
+    q_src = np.quantile(s_src, 1 - alpha)
+    T = P.shape[0]
+    tau = np.empty(T)
+    for b0 in range(0, T, batch):
+        b1 = min(b0 + batch, T)
+        w = s_tgt[max(0, b1 - window):b1]
+        q_t = np.quantile(w, alpha)
+        beta_t = float((s_src < q_t).mean())
+        beta_s = 1.0 - float((w < q_src).mean())
+        beta = min(beta_t, beta_s)
+        tau[b0:b1] = split_tau(p_true_cal, beta)
+    return tau
+
+
+def chr_minus_features(P, batch, window, bins=20):
+    m = P.max(1)
+    T = P.shape[0]
+    nb = (T + batch - 1) // batch
+    F = np.empty((nb, bins - 1))
+    for b in range(nb):
+        b1 = min((b + 1) * batch, T)
+        h, _ = np.histogram(m[max(0, b1 - window):b1], bins=bins, range=(0.0, 1.0))
+        F[b] = (h / h.sum())[:-1]
+    return F
+
+
+def dcr_features(P, batch, window, conf_src):
+    m = P.max(1)
+    T = P.shape[0]
+    nb = (T + batch - 1) // batch
+    F = np.empty((nb, 1))
+    for b in range(nb):
+        b1 = min((b + 1) * batch, T)
+        F[b, 0] = m[max(0, b1 - window):b1].mean() - conf_src
+    return F
+
+
+class MLPReg:
+    """4-layer ReLU MLP (d -> 64 -> 64 -> 64 -> 1), full-batch Adam on weighted MSE."""
+
+    def __init__(self, hidden=64, iters=3000, lr=1e-3, seed=0):
+        self.h, self.iters, self.lr, self.seed = hidden, iters, lr, seed
+
+    def fit(self, X, y, w):
+        rng = np.random.default_rng(self.seed)
+        self.mu, self.sd = X.mean(0), X.std(0) + 1e-6
+        Xs = (X - self.mu) / self.sd
+        self.ym, self.ys = float(np.average(y, weights=w)), float(np.sqrt(np.average((y - np.average(y, weights=w)) ** 2, weights=w)) + 1e-6)
+        yt = (y - self.ym) / self.ys
+        wn = w / w.sum()
+        dims = [X.shape[1], self.h, self.h, self.h, 1]
+        self.W = [rng.normal(0, np.sqrt(2.0 / a), (a, b)) for a, b in zip(dims[:-1], dims[1:])]
+        self.b = [np.zeros(b) for b in dims[1:]]
+        params = self.W + self.b
+        m = [np.zeros_like(p) for p in params]
+        v = [np.zeros_like(p) for p in params]
+        for t in range(1, self.iters + 1):
+            acts = [Xs]
+            for i in range(4):
+                z = acts[-1] @ self.W[i] + self.b[i]
+                acts.append(np.maximum(z, 0) if i < 3 else z)
+            g = (2 * wn * (acts[-1][:, 0] - yt))[:, None]
+            gW, gb = [None] * 4, [None] * 4
+            for i in range(3, -1, -1):
+                gW[i] = acts[i].T @ g
+                gb[i] = g.sum(0)
+                if i > 0:
+                    g = (g @ self.W[i].T) * (acts[i] > 0)
+            grads = gW + gb
+            for j, (p, gr) in enumerate(zip(params, grads)):
+                m[j] = 0.9 * m[j] + 0.1 * gr
+                v[j] = 0.999 * v[j] + 0.001 * gr ** 2
+                p -= self.lr * (m[j] / (1 - 0.9 ** t)) / (np.sqrt(v[j] / (1 - 0.999 ** t)) + 1e-8)
+        return self
+
+    def predict(self, X):
+        a = (X - self.mu) / self.sd
+        for i in range(4):
+            a = a @ self.W[i] + self.b[i]
+            if i < 3:
+                a = np.maximum(a, 0)
+        return a[:, 0] * self.ys + self.ym
+
+
+class RegressedThresholdBaseline:
+    """Prior-art regression baseline: kind 'chr-' (target tau) or 'dcr' (target tau - tau_D)."""
+
+    def __init__(self, kind, tau_D, conf_src, window, batch=64):
+        self.kind, self.tau_D, self.conf_src, self.window, self.batch = kind, tau_D, conf_src, window, batch
+
+    def features(self, P):
+        if self.kind == "chr-":
+            return chr_minus_features(P, self.batch, self.window)
+        return dcr_features(P, self.batch, self.window, self.conf_src)
+
+    def fit(self, feats, taus, weights):
+        target = taus - (self.tau_D if self.kind == "dcr" else 0.0)
+        self.reg = MLPReg().fit(feats, target, weights)
+        return self
+
+    def tau(self, P):
+        pred = self.reg.predict(self.features(P)) + (self.tau_D if self.kind == "dcr" else 0.0)
+        return np.repeat(np.clip(pred, 0.0, 1.0), self.batch)[:P.shape[0]]
+
+
+class RTCMSE(RTC):
+    """Ablation of RTC: same features, window and tau_D cap, but ordinary least squares
+    (mean regression) instead of the LOFO-selected conservative quantile level."""
+
+    def fit(self, feats, targets, weights):
+        self.mu = feats.mean(0)
+        self.sd = feats.std(0) + 1e-6
+        X = np.concatenate([np.ones((len(feats), 1)), (feats - self.mu) / self.sd], 1)
+        sw = np.sqrt(weights / weights.sum())
+        self.beta = np.linalg.lstsq(X * sw[:, None], targets * sw, rcond=None)[0]
+        return self

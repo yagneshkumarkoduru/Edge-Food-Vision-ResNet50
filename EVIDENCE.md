@@ -496,3 +496,51 @@ conv, every residual add and the classifier run in INT8.
 - Spot would have been cheaper (about 1.8 USD for the three full runs), but no
   spot capacity was available in any zone at launch time.
 - All instances were confirmed terminated on 2026-12-02.
+
+### 8.7 Prior-art check and novelty statement for RTC (added 2026-12-02)
+
+What is ours, what is not:
+- Not ours, used as published: ETA test-time adaptation (Niu et al., ICML 2022),
+  ECP / EACP (Kasa et al., UAI 2025), ACI and DtACI (Gibbs and Candes 2021 / 2024),
+  quantile tracking (Angelopoulos et al. 2023), weighted CP (Tibshirani et al. 2019),
+  ATC (Garg et al., ICLR 2022; used inside RTC only as one input statistic).
+- The C-TTA sign fix is a bug fix, not a contribution.
+- Ours: RTC, the label-free regressed-threshold rule of section 8.1.
+
+Closest prior work found (search 2026-12-02):
+- **Yilmaz and Heckel, "Test-time recalibration of conformal predictors under
+  distribution shift based on unlabeled examples", arXiv 2210.04166 (2022/2023).**
+  Their method QTC predicts the target threshold by closed-form quantile matching
+  of max-softmax scores. Their regression baselines (ACR, DCR, CHR, CHR-, PCR) are
+  the direct precedent for RTC's core idea: a 4-layer MLP maps statistics of the
+  unlabeled softmax scores (average confidence, confidence histogram) to the
+  conformal threshold, fitted by MSE on ImageNet-C synthetic shifts. The idea of
+  regressing a threshold on unlabeled output statistics learned from synthetic
+  shifts is therefore NOT new; it descends from accuracy-prediction work
+  (Deng and Zheng, CVPR 2021; Guillory et al., ICCV 2021, DoC).
+- Kasa et al. (ECP) use a hand-designed entropy scaling of the threshold; RTC
+  learns the scaling instead.
+
+What RTC adds relative to that prior art (the claimed, narrower contribution):
+1. A conservative quantile (pinball) regression whose level rho is selected by
+   leave-one-shift-family-out validation against a coverage criterion, instead of
+   MSE regression of the mean threshold (prior art targets the average threshold,
+   so about half the shifts under-cover).
+2. Streaming use: per-batch thresholds from a sliding window with a cap at the
+   clean split-CP threshold, so it never shrinks sets below split CP.
+3. Composition with TTA: fitted on ETA-adapted outputs (RTC+ETA).
+4. A feature set mixing entropy quantiles, ATC accuracy and a posterior-mass threshold.
+
+Ablations that isolate our part (campaign 1, protocol A, section 8.3):
+- **RTC without ETA vs the published label-free rules on the same source model:**
+  RTC 0.915 coverage at set 38.6 versus ECP2 0.813 / 21.5 and WCP 0.709 / 12.4;
+  only RTC reaches nominal coverage without labels. This isolates RTC from ETA.
+- **RTC+ETA vs EACP2 (same ETA logits, only the set rule differs):** 0.931 / 12.99
+  versus 0.975 / 21.79. The 40% smaller sets come from the set rule (ours), since
+  the adaptation (ETA, not ours) is identical in both.
+- Not yet measured (added to the second campaign, commit after 25fc57a): QTC and
+  the CHR- / DCR MLP regression baselines of Yilmaz and Heckel, and RTC-MSE (RTC
+  with least squares instead of the selected quantile level), all on the same
+  windows and training shifts. Until those numbers exist, the claim that our
+  quantile selection, rather than threshold regression as such, drives the gain
+  is unproven.
