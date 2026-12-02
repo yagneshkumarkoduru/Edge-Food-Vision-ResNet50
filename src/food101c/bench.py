@@ -48,11 +48,17 @@ from .common import command_line, env_info, write_json
 from .corruptions import TEST_CORRUPTIONS, TRAIN_SHIFTS
 from .eta_streams import eta_path
 from .make_logits import logits_path
-from .streams import BATCH, CFG, stream_indices
+from .streams import BATCH, CFG, base_split, calibration_pool, stream_indices
 
 ALPHA = 0.10
+# Protocols (all fixed before any evaluation under them):
+#   val           : calibration + fitting on the val split, selection rule A (the first campaign)
+#   testpool      : calibration + fitting on the clean test pool disjoint from every evaluation
+#                   stream (streams.calibration_pool), selection rule B (worst-case aware)
+#   testpool_ruleA: the testpool protocol with rule A (ablation of the rule change)
+PROTOCOLS = {"val": ("val", "A"), "testpool": ("testcal", "B"), "testpool_ruleA": ("testcal", "A")}
 WINDOWS = [256, 512, 1024]
-RHOS = [0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]
+RHOS = [0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]
 GAMMAS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05]
 DTACI_I = [50, 100, 200, 500]
 
@@ -75,9 +81,10 @@ class Store:
 
     def stream(self, split, name, sev, kind):
         clean, shift = stream_indices(split, self.seed)
-        ys = np.concatenate([self.y[split][clean], self.y[split][shift]])
+        base = base_split(split)
+        ys = np.concatenate([self.y[base][clean], self.y[base][shift]])
         if kind == "src":
-            zc = self.clean_logits(split)
+            zc = self.clean_logits(base)
             zs = zc if sev == 0 else np.load(logits_path(self.ckpt, split, name, sev)).astype(np.float32)
             z = np.concatenate([zc[clean], zs[shift]])
         else:
@@ -85,9 +92,12 @@ class Store:
         assert np.isfinite(z).all(), (split, name, sev, kind)
         return lf.softmax(z).astype(np.float32), ys, len(clean)
 
-    def calibration(self):
-        zc = self.clean_logits("val")
-        yv = self.y["val"]
+    def calibration(self, fit="val"):
+        if fit == "val":
+            zc, yv = self.clean_logits("val"), self.y["val"]
+        else:
+            pool = calibration_pool()
+            zc, yv = self.clean_logits("test")[pool], self.y["test"][pool]
         P = lf.softmax(zc)
         pt = P[np.arange(len(yv)), yv]
         return P, yv, pt
@@ -111,10 +121,28 @@ def family(name):
     return "clean" if name == "clean" else name
 
 
-def tune_rtc(st, kind, tau_D, t_atc):
-    cl = conds("val")
-    streams = {k: st.stream("val", k[0], k[1], kind) for k in cl}
-    windows = [W for W in WINDOWS if W <= CFG["val"]["n_shift"] // 2]
+def select(grid, rule):
+    """Rule A: min LOFO mean size s.t. LOFO mean cov >= 0.90 and >= 90% of held-out conditions >= 0.85
+    (else max LOFO mean coverage). Rule B: min LOFO mean size s.t. LOFO mean cov >= 0.90 and LOFO
+    10th-percentile condition coverage >= 0.88; else, among mean cov >= 0.90, max 10th percentile;
+    else max LOFO mean coverage."""
+    if rule == "A":
+        feas = [g for g in grid if g["lofo_mean_coverage"] >= 1 - ALPHA and g["lofo_frac_cov_ge_0.85"] >= 0.9]
+        return (min(feas, key=lambda g: g["lofo_mean_set_size"]) if feas
+                else max(grid, key=lambda g: g["lofo_mean_coverage"])), bool(feas)
+    ok = [g for g in grid if g["lofo_mean_coverage"] >= 1 - ALPHA]
+    feas = [g for g in ok if g["lofo_q10_coverage"] >= 0.88]
+    if feas:
+        return min(feas, key=lambda g: g["lofo_mean_set_size"]), True
+    if ok:
+        return max(ok, key=lambda g: g["lofo_q10_coverage"]), False
+    return max(grid, key=lambda g: g["lofo_mean_coverage"]), False
+
+
+def tune_rtc(st, kind, tau_D, t_atc, fit="val", rule="A"):
+    cl = conds(fit)
+    streams = {k: st.stream(fit, k[0], k[1], kind) for k in cl}
+    windows = [W for W in WINDOWS if W <= CFG[fit]["n_shift"] // 2]
     feats = {}
     for W in windows:
         feats[W] = {k: lf.window_features(P, BATCH, W, t_atc, ALPHA) for k, (P, ys, nc) in streams.items()}
@@ -147,19 +175,18 @@ def tune_rtc(st, kind, tau_D, t_atc):
             grid.append({"window": W, "rho": rho, "lofo_mean_coverage": float(covs.mean()),
                          "lofo_frac_cov_ge_0.85": float((covs >= 0.85).mean()),
                          "lofo_min_coverage": float(covs.min()), "lofo_mean_set_size": float(np.mean(sizes)),
+                         "lofo_q10_coverage": float(np.quantile(covs, 0.1)),
                          "per_condition": per_fam})
             print(f"[tune rtc/{kind}] W={W} rho={rho}: LOFO cov {covs.mean():.4f} (min {covs.min():.3f}, "
                   f">=0.85 {np.mean(covs >= 0.85):.2f}) size {np.mean(sizes):.2f}", flush=True)
-    feas = [g for g in grid if g["lofo_mean_coverage"] >= 1 - ALPHA and g["lofo_frac_cov_ge_0.85"] >= 0.9]
-    pick = min(feas, key=lambda g: g["lofo_mean_set_size"]) if feas else max(grid, key=lambda g: g["lofo_mean_coverage"])
+    pick, feas = select(grid, rule)
     W, rho = pick["window"], pick["rho"]
     F = np.concatenate([rows[(W, k)][0] for k in cl])
     t = np.concatenate([rows[(W, k)][1] for k in cl])
     wts = np.concatenate([np.full(len(rows[(W, k)][1]), 1.0 / max(1, len(rows[(W, k)][1]))) for k in cl])
     model = lf.RTC(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)
     summary = {"chosen": {"window": W, "rho": rho, "feasible": bool(feas)},
-               "rule": "min LOFO mean set size s.t. LOFO mean coverage >= 0.90 and >= 90% of held-out "
-                       "conditions with coverage >= 0.85 (else max LOFO coverage)",
+               "rule": rule, "rule_text": select.__doc__, "fit_split": fit,
                "beta": model.beta.tolist(), "feature_names": lf.FEATURE_NAMES,
                "feature_mu": model.mu.tolist(), "feature_sd": model.sd.tolist(),
                "grid": [{k: v for k, v in g.items() if k != "per_condition"} for g in grid],
@@ -167,15 +194,15 @@ def tune_rtc(st, kind, tau_D, t_atc):
     return model, summary
 
 
-def tune_feedback(st, tau_D, cal_pt):
-    cl = [k for k in conds("val") if k[1] > 0]
+def tune_feedback(st, tau_D, cal_pt, fit="val"):
+    cl = [k for k in conds(fit) if k[1] > 0]
     PT, PS = [], []
     for k in cl:
-        P, ys, nc = st.stream("val", k[0], k[1], "src")
+        P, ys, nc = st.stream(fit, k[0], k[1], "src")
         PT.append(P[np.arange(len(ys)), ys])
         PS.append(P)
     PT = np.stack(PT)
-    nc = st.stream("val", "clean", 0, "src")[2]
+    nc = st.stream(fit, "clean", 0, "src")[2]
     cal_scores = 1.0 - cal_pt
     q0 = 1.0 - tau_D
     out, chosen = {}, {}
@@ -293,25 +320,30 @@ def main():
     ap.add_argument("--ckpt", default="ft_seed0")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no-eta", action="store_true")
+    ap.add_argument("--protocol", choices=sorted(PROTOCOLS), default="val")
     args = ap.parse_args()
+    fit, rule = PROTOCOLS[args.protocol]
+    sfx = "" if args.protocol == "val" else "_" + args.protocol
     t0 = time.time()
     st = Store(args.ckpt, args.seed)
-    cal = st.calibration()
+    cal = st.calibration(fit)
     tau_D = lf.split_tau(cal[2], ALPHA)
     t_atc = lf.atc_threshold(cal[0], cal[1])
     cov_cal = float((cal[2] >= tau_D).mean())
-    pkl = os.path.join(data.cache_dir(), f"rtc_{args.ckpt}_seed{args.seed}.pkl")
-    tag = f"{args.ckpt}_seed{args.seed}"
+    pkl = os.path.join(data.cache_dir(), f"rtc_{args.ckpt}_seed{args.seed}{sfx}.pkl")
+    tag = f"{args.ckpt}_seed{args.seed}{sfx}"
     base = {"tag": "MEASURED", "command": command_line(), "environment": env_info(), "checkpoint": args.ckpt,
             "seed": args.seed, "alpha": ALPHA, "tau_D": tau_D, "t_atc": t_atc,
-            "calibration": {"split": "val (75 per class of official train, held out from training)",
+            "protocol_name": args.protocol, "fit_split": fit, "selection_rule": rule,
+            "calibration": {"split": "val (75 per class of official train, held out from training)" if fit == "val"
+                            else "clean test pool disjoint from every evaluation stream (streams.calibration_pool)",
                             "n": int(len(cal[1])), "in_sample_coverage": cov_cal}}
     if args.mode == "tune":
         models, summ = {}, {}
         kinds = ["src"] + ([] if args.no_eta else ["eta"])
         for kind in kinds:
-            models[kind], summ[kind] = tune_rtc(st, kind, tau_D, t_atc)
-        chosen, rows = tune_feedback(st, tau_D, cal[2])
+            models[kind], summ[kind] = tune_rtc(st, kind, tau_D, t_atc, fit, rule)
+        chosen, rows = tune_feedback(st, tau_D, cal[2], fit)
         with open(pkl, "wb") as f:
             pickle.dump({"rtc": models, "feedback": chosen}, f)
         write_json({"experiment": "bench_tune", **base, "rtc": summ, "feedback_chosen": chosen,

@@ -95,3 +95,15 @@ def test_legacy_sign_collapses_and_fix_recovers():
     assert legacy[0, -1] <= 0.05 + 1e-9                 # parks at the floor: sets shrink on misses
     assert cov_legacy < 0.3
     assert abs(cov_fixed - (1 - ALPHA)) < 0.02
+
+
+def test_protocol_b_pool_disjoint_from_every_evaluation_stream():
+    from src.food101c import streams as S
+    pool = S.calibration_pool()
+    assert len(pool) > 5000
+    for seed in S.POOL_SEEDS:
+        ev = np.concatenate(S.stream_indices("test", seed))
+        fit = np.concatenate(S.stream_indices("testcal", seed))
+        assert len(np.intersect1d(pool, ev)) == 0
+        assert len(np.intersect1d(fit, ev)) == 0
+        assert np.isin(fit, pool).all()

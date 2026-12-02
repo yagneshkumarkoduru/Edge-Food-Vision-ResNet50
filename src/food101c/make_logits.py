@@ -24,15 +24,15 @@ import numpy as np
 import torch
 
 from . import data
-from .common import command_line, env_info, resnet50, write_json
+from .common import arch_of, build_model, command_line, env_info, write_json
 from .corruptions import TEST_CORRUPTIONS, TRAIN_SHIFTS, corrupt
-from .streams import stream_indices
+from .streams import base_split, stream_indices
 
 BASE_SEED = 0
 
 
 def load_model(ckpt, device):
-    m = resnet50(None)
+    m = build_model(arch_of(ckpt), pretrained=False)
     m.load_state_dict(torch.load(os.path.join(data.cache_dir(), ckpt + ".pt"), map_location="cpu"))
     return m.eval().to(device).to(memory_format=torch.channels_last)
 
@@ -86,9 +86,11 @@ def main():
     t0 = time.time()
     model = load_model(args.ckpt, device)
     for split in args.splits:
-        arr, y = data.build_cache(split)
+        arr, y = data.build_cache(base_split(split))
         need = needed_indices(split, args.seeds)
         for name, sev in conditions(split):
+            if split == "testcal" and sev == 0:
+                continue                       # clean pool logits are rows of the test clean logits
             fn = logits_path(args.ckpt, split, name, sev)
             idx = np.arange(arr.shape[0]) if sev == 0 else need
             if os.path.exists(fn):
@@ -104,7 +106,7 @@ def main():
             table[f"{split}/{name}/s{sev}"] = acc
             print(f"[acc] {split} {name} s{sev}: {acc*100:.2f}%", flush=True)
     summ = {}
-    for split in args.splits:
+    for split in [s for s in args.splits if f"{s}/clean/s0" in table]:
         cs = TEST_CORRUPTIONS if split == "test" else TRAIN_SHIFTS
         summ[split] = {
             "clean_top1": table[f"{split}/clean/s0"],
@@ -115,7 +117,7 @@ def main():
                 "environment": env_info(), "base_seed": BASE_SEED, "checkpoint": args.ckpt, "stream_seeds": args.seeds,
                 "note": "clean rows: whole split; corrupted rows: union of the stream images of the given seeds",
                 "top1": table, "summary": summ, "timing": timing, "runtime_s": time.time() - t0},
-               f"results/food101c/food101c_accuracy_{args.ckpt}.json")
+               f"results/food101c/food101c_accuracy_{args.ckpt}_{'-'.join(args.splits)}.json")
 
 
 if __name__ == "__main__":

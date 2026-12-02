@@ -37,7 +37,7 @@ from . import data
 from .common import command_line, env_info, write_json
 from .corruptions import corrupt
 from .make_logits import BASE_SEED, conditions, load_batch, load_model
-from .streams import BATCH, stream_indices
+from .streams import BATCH, base_split, stream_indices
 
 
 def configure_eta(model):
@@ -50,6 +50,9 @@ def configure_eta(model):
             m.track_running_stats = False
             m.running_mean = None
             m.running_var = None
+            params += [m.weight, m.bias]
+        elif isinstance(m, nn.LayerNorm):     # transformers (official EATA code: LayerNorm affine params)
+            m.requires_grad_(True)
             params += [m.weight, m.bias]
     return params
 
@@ -112,7 +115,7 @@ def main():
     args = ap.parse_args()
     device = "cuda"
     torch.backends.cudnn.benchmark = True
-    arr, y = data.build_cache(args.split)
+    arr, y = data.build_cache(base_split(args.split))
     os.makedirs(os.path.join(data.cache_dir(), f"eta_{args.ckpt}"), exist_ok=True)
     conds = conditions(args.split)          # clean control stream included
     if args.conditions:

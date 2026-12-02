@@ -108,6 +108,22 @@ class GpuLock:
             os.remove(LOCK)
 
 
+def build_model(arch="resnet50", pretrained=True, num_classes=101):
+    """resnet50 (torchvision IMAGENET1K_V2) or vit_b_16 (torchvision IMAGENET1K_V1), new 101-way head."""
+    if arch == "resnet50":
+        return resnet50("V2" if pretrained else None, num_classes)
+    if arch == "vit_b_16":
+        w = torchvision.models.ViT_B_16_Weights.IMAGENET1K_V1 if pretrained else None
+        net = torchvision.models.vit_b_16(weights=w)
+        net.heads.head = nn.Linear(net.heads.head.in_features, num_classes)
+        return net
+    raise ValueError(arch)
+
+
+def arch_of(ckpt):
+    return "vit_b_16" if "vit" in ckpt else "resnet50"
+
+
 def resnet50(weights="V2", num_classes=101):
     w = {"V1": torchvision.models.ResNet50_Weights.IMAGENET1K_V1,
          "V2": torchvision.models.ResNet50_Weights.IMAGENET1K_V2,

@@ -35,7 +35,7 @@ import torch.nn as nn
 from torchvision.ops import roi_align
 
 from . import data
-from .common import GpuLock, command_line, env_info, resnet50, write_json
+from .common import GpuLock, build_model, command_line, env_info, write_json
 
 
 def gpu_rrc(x, out=224, scale=(0.25, 1.0), ratio=(3 / 4, 4 / 3), gen=None):
@@ -122,7 +122,8 @@ def train_sub_indices():
     return np.array([i for i, f in enumerate(sp["train_full"][0]) if f not in val_set])
 
 
-def train(seed, lr, epochs, device, wd=5e-5, bs=64, weights="V2", eval_test=False, tag="", max_steps=None):
+def train(seed, lr, epochs, device, wd=5e-5, bs=64, weights="V2", eval_test=False, tag="", max_steps=None,
+          arch="resnet50", clip=None, nesterov=True):
     torch.manual_seed(seed)
     np.random.seed(seed)
     arr, labels = data.build_cache("train_full")
@@ -131,8 +132,8 @@ def train(seed, lr, epochs, device, wd=5e-5, bs=64, weights="V2", eval_test=Fals
     pf = Prefetcher(arr, idx, labels, bs, seed)
     gen = torch.Generator(device=device)
     gen.manual_seed(seed)
-    model = resnet50(weights).to(device).to(memory_format=torch.channels_last)
-    opt = torch.optim.SGD(param_groups(model, wd), lr=lr, momentum=0.9, nesterov=True)
+    model = build_model(arch, pretrained=True).to(device).to(memory_format=torch.channels_last)
+    opt = torch.optim.SGD(param_groups(model, wd), lr=lr, momentum=0.9, nesterov=nesterov)
     scaler = torch.amp.GradScaler("cuda")
     lossf = nn.CrossEntropyLoss(label_smoothing=0.1)
     steps_per_epoch = len(pf)
@@ -160,6 +161,9 @@ def train(seed, lr, epochs, device, wd=5e-5, bs=64, weights="V2", eval_test=Fals
                 loss = lossf(model(x), y)
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
+            if clip:
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
             scaler.step(opt)
             scaler.update()
             tl += loss.item() * len(y)
@@ -173,17 +177,18 @@ def train(seed, lr, epochs, device, wd=5e-5, bs=64, weights="V2", eval_test=Fals
               f"({(time.time()-t0)/60:.1f} min)", flush=True)
         if max_steps and step >= max_steps:
             break
-    out = {"seed": seed, "lr": lr, "epochs": epochs, "wd": wd, "batch": bs, "weights": weights, "history": hist,
+    out = {"arch": arch, "clip": clip, "nesterov": nesterov, "seed": seed, "lr": lr, "epochs": epochs, "wd": wd, "batch": bs, "weights": weights, "history": hist,
            "val_top1": hist[-1]["val_top1"], "train_time_s": time.time() - t0,
            "train_images": int(len(idx))}
     if eval_test:
         te_arr, te_y = data.build_cache("test")
         ta, te_logits = evaluate(model, te_arr, te_y, device)
         out["test_top1"] = ta
-        ck = os.path.join(data.cache_dir(), f"ft_seed{seed}.pt")
+        name = ("ftvit" if arch == "vit_b_16" else "ft") + f"_seed{seed}"
+        ck = os.path.join(data.cache_dir(), f"{name}.pt")
         torch.save(model.state_dict(), ck + ".tmp")
         os.replace(ck + ".tmp", ck)
-        np.save(os.path.join(data.cache_dir(), f"ft_seed{seed}_test_logits.npy"), te_logits.astype(np.float32))
+        np.save(os.path.join(data.cache_dir(), f"{name}_test_logits.npy"), te_logits.astype(np.float32))
         print(f"[ft] seed {seed} TEST top1 {ta*100:.2f}%", flush=True)
     return out
 
@@ -196,6 +201,10 @@ def main():
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--max-steps", type=int, default=None)
+    ap.add_argument("--arch", default="resnet50", choices=["resnet50", "vit_b_16"])
+    ap.add_argument("--wd", type=float, default=5e-5)
+    ap.add_argument("--clip", type=float, default=None)
+    ap.add_argument("--no-nesterov", action="store_true")
     args = ap.parse_args()
     device = "cuda"
     torch.backends.cudnn.benchmark = True
@@ -210,10 +219,12 @@ def main():
                        "results/food101c/goal2_finetune_pilot.json")
             return
         for s in args.seeds:
-            run = train(s, args.lr, args.epochs, device, eval_test=True, max_steps=args.max_steps)
-            write_json({"experiment": f"goal2b_finetune_seed{s}", "tag": "MEASURED", "command": command_line(),
+            run = train(s, args.lr, args.epochs, device, wd=args.wd, eval_test=True, max_steps=args.max_steps,
+                        arch=args.arch, clip=args.clip, nesterov=not args.no_nesterov)
+            sfx = "_vit" if args.arch == "vit_b_16" else ""
+            write_json({"experiment": f"goal2b_finetune{sfx}_seed{s}", "tag": "MEASURED", "command": command_line(),
                         "environment": env_info(), "run": run},
-                       f"results/food101c/goal2_finetune_seed{s}.json")
+                       f"results/food101c/goal2_finetune{sfx}_seed{s}.json")
 
 
 if __name__ == "__main__":
