@@ -64,13 +64,27 @@ class TestSplitConformalCalibrator:
 
 class TestOnlineConformalTTATracker:
     def test_update_direction(self):
-        """Coverage raises q slightly; a miss lowers q by (1-alpha)*gamma."""
+        """Sets are {p >= 1 - q}: a cover lowers q by alpha*gamma (smaller set),
+        a miss raises q by (1-alpha)*gamma (larger set)."""
         tr = OnlineConformalTTATracker(alpha=0.05, step_size_gamma=0.01,
                                        q_init=0.5)
         tr.update_online(True)
-        assert tr.q_t == pytest.approx(0.5 + 0.01 * 0.05)
+        assert tr.q_t == pytest.approx(0.5 - 0.01 * 0.05)
         tr.update_online(False)
-        assert tr.q_t == pytest.approx(0.5 + 0.01 * 0.05 - 0.01 * 0.95)
+        assert tr.q_t == pytest.approx(0.5 - 0.01 * 0.05 + 0.01 * 0.95)
+
+    def test_long_run_coverage_bound(self):
+        """Adversarial-sequence guarantee: |mean err - alpha| <= (1 + gamma)/(gamma T)."""
+        rng = np.random.default_rng(0)
+        alpha, gamma, T = 0.1, 0.02, 20000
+        tr = OnlineConformalTTATracker(alpha=alpha, step_size_gamma=gamma, q_init=0.5)
+        scores = np.concatenate([rng.uniform(0, 0.3, T // 2), rng.uniform(0.2, 0.95, T // 2)])
+        errs = []
+        for s in scores:
+            cov = s <= tr.q_t
+            errs.append(0.0 if cov else 1.0)
+            tr.update_online(cov)
+        assert abs(np.mean(errs) - alpha) <= (1.0 + gamma) / (gamma * T) + 1e-12
 
     def test_q_clipped_to_bounds(self):
         tr = OnlineConformalTTATracker(alpha=0.05, step_size_gamma=0.01,

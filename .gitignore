@@ -191,3 +191,6 @@ dmypy.json
 # Linux specific
 *~
 .directory
+
+# local virtual environment
+.venv/
