@@ -259,9 +259,11 @@ The headline positive result: **the split-conformal coverage guarantee
 survives INT8 quantization.** Recalibrated on INT8 probabilities, realized
 coverage is 90.37% against a 90% target; even transferring the FP32
 calibration threshold onto INT8 probabilities without recalibration holds
-coverage to within 0.07 points. To our knowledge this is the first published
-measurement of conformal coverage preservation under INT8 quantization on a
-real vision benchmark.
+coverage to within 0.07 points. (Correction 2026-12-02: this is not a first;
+conformal coverage under INT8 has been measured before, for example
+arXiv 2606.01850 for compressed LLMs, and a 0.07 pp shift on one split is
+inside split-to-split noise. Section 8 replaces it with a full-model INT8
+measurement over 100 random splits.)
 
 The latency figure is honest: dynamic INT8 quantization of a convolutional
 backbone only quantizes the Linear layers, so the measured CPU latency of the

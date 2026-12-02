@@ -98,9 +98,11 @@ they must grow (EVIDENCE.md section 7.3).
 **Coverage survives INT8 quantization (new positive result):** recalibrated
 on INT8 head probabilities, realized coverage is 90.37% against the 90%
 target; transferring the FP32 threshold onto INT8 probabilities without
-recalibration holds 90.23%. Head size -74.71%, top-1 -0.08 pp. To our
-knowledge this is the first published measurement of conformal coverage
-preservation under INT8 quantization on a real vision benchmark.
+recalibration holds 90.23%. Head size -74.71%, top-1 -0.08 pp. This is a
+measurement on our model, not a first: conformal coverage under INT8
+quantization has been measured before (for example compressed-LLM
+benchmarks, arXiv 2606.01850), and the 0.06-0.08 pp shift is inside
+split-to-split noise.
 
 ---
 
