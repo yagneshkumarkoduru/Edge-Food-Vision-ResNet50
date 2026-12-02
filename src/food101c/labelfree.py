@@ -448,3 +448,47 @@ def size_at_coverage(curve, target):
     if target < cov[0] or target > cov[-1]:
         return None
     return float(np.interp(target, cov, size))
+
+
+# ----------------------------------------------------------------------------
+# Proxy-feedback conformal (PFC, this work; EVIDENCE.md section 8.8)
+# ----------------------------------------------------------------------------
+
+def proxy_track(p_proxy_true, q0, alpha_p, gamma_p):
+    """Online quantile tracking on the proxy stream with its exact labels.
+    Proxy score s'_t = 1 - p_r(T_r x_t); returns the proxy probability threshold
+    tau'_t = 1 - q'_t used at time t (computed from proxy labels up to t - 1)."""
+    s = 1.0 - np.asarray(p_proxy_true, dtype=np.float64)
+    q = float(q0)
+    out = np.empty(len(s))
+    for t in range(len(s)):
+        out[t] = q
+        err = 1.0 if s[t] > q else 0.0
+        q = min(1.0, max(0.0, q + gamma_p * (err - alpha_p)))
+    return 1.0 - out
+
+
+class PFC:
+    """tau_t = min(tau_D, sigmoid(a + b * logit(tau'_t) - m)): main threshold from the
+    online-tracked proxy threshold through a monotone (linear in logit space) coupling
+    fitted on training-only shifts, minus a margin m chosen from held-out-family
+    coupling residuals."""
+
+    def __init__(self, tau_D, alpha, alpha_p, gamma_p, q0_proxy):
+        self.tau_D, self.alpha, self.alpha_p, self.gamma_p, self.q0 = tau_D, alpha, alpha_p, gamma_p, q0_proxy
+        self.a, self.b, self.m = 0.0, 1.0, 0.0
+
+    @staticmethod
+    def coupling(x, y):
+        X = np.stack([np.ones_like(x), x], 1)
+        a, b = np.linalg.lstsq(X, y, rcond=None)[0]
+        return float(a), float(max(b, 1e-3))          # monotone increasing
+
+    def fit(self, x, y, margin):
+        self.a, self.b = self.coupling(np.asarray(x), np.asarray(y))
+        self.m = float(margin)
+        return self
+
+    def tau(self, P, p_proxy_true):
+        tp = proxy_track(p_proxy_true, self.q0, self.alpha_p, self.gamma_p)
+        return np.minimum(self.tau_D, sigmoid(self.a + self.b * logit(tp) - self.m))

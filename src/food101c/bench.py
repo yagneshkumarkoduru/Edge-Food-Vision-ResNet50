@@ -70,8 +70,9 @@ def conds(split):
 
 
 class Store:
-    def __init__(self, ckpt, seed):
+    def __init__(self, ckpt, seed, eta_ckpt=None):
         self.ckpt, self.seed = ckpt, seed
+        self.eta_ckpt = eta_ckpt or ckpt
         self.y = {sp: np.load(os.path.join(data.cache_dir(), f"{sp}_labels.npy")) for sp in ["val", "test"]}
         self._clean = {}
 
@@ -89,7 +90,7 @@ class Store:
             zs = zc if sev == 0 else np.load(logits_path(self.ckpt, split, name, sev)).astype(np.float32)
             z = np.concatenate([zc[clean], zs[shift]])
         else:
-            z = np.load(eta_path(self.ckpt, split, self.seed, name, sev)).astype(np.float32)
+            z = np.load(eta_path(self.eta_ckpt, split, self.seed, name, sev)).astype(np.float32)
         assert np.isfinite(z).all(), (split, name, sev, kind)
         return lf.softmax(z).astype(np.float32), ys, len(clean)
 
@@ -304,7 +305,7 @@ def run_test(st, tau_D, t_atc, cal, rtc_models, fb, extras=None):
             if m not in ("ctta_legacy",):
                 curves[m] = lf.shift_curve(P, ys, tau, nc).tolist()
         r["_top1_shift"] = float((P[nc:].argmax(1) == ys[nc:]).mean())
-        if os.path.exists(eta_path(st.ckpt, "test", st.seed, k[0], k[1])):
+        if os.path.exists(eta_path(st.eta_ckpt, "test", st.seed, k[0], k[1])):
             Pe, ye, nce = st.stream("test", k[0], k[1], "eta")
             pte = Pe[np.arange(len(ye)), ye]
             o = np.full(len(ye), tau_D)

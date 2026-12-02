@@ -61,8 +61,9 @@ def softmax_entropy(x):
     return -(x.softmax(1) * x.log_softmax(1)).sum(1)
 
 
-def run_stream(base, imgs_fn, n_batches, lr=0.00025, e_margin=None, d_margin=0.05, K=101):
+def run_stream(base, imgs_fn, n_batches, lr=0.00025, e_margin=None, d_margin=0.05, K=101, proxy_fn=None):
     model = copy.deepcopy(base)   # fresh source model for every stream
+    proxies = []
     params = configure_eta(model)
     opt = torch.optim.SGD(params, lr=lr, momentum=0.9, weight_decay=0.0)
     scaler = torch.amp.GradScaler("cuda", init_scale=1024.0)   # fp16 autocast; gradients unscaled before the SGD step
@@ -99,6 +100,11 @@ def run_stream(base, imgs_fn, n_batches, lr=0.00025, e_margin=None, d_margin=0.0
         with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
             out2 = model(x).float()
         outs.append(out2.cpu().numpy().astype(np.float16))
+        if proxy_fn is not None:
+            with torch.no_grad():
+                proxies.append(proxy_fn(model, x, b))
+    if proxy_fn is not None:
+        return np.concatenate(outs), n_sel, np.concatenate(proxies)
     return np.concatenate(outs), n_sel
 
 
@@ -112,11 +118,14 @@ def main():
     ap.add_argument("--split", default="test")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--conditions", nargs="*", default=None, help="e.g. gaussian_noise:5")
+    ap.add_argument("--proxy", action="store_true",
+                    help="also run the rotation proxy pass with the adapted model; outputs go to eta_<ckpt>_pfc")
     args = ap.parse_args()
     device = "cuda"
     torch.backends.cudnn.benchmark = True
     arr, y = data.build_cache(base_split(args.split))
-    os.makedirs(os.path.join(data.cache_dir(), f"eta_{args.ckpt}"), exist_ok=True)
+    out_ck = args.ckpt + ("_pfc" if args.proxy else "")
+    os.makedirs(os.path.join(data.cache_dir(), f"eta_{out_ck}"), exist_ok=True)
     conds = conditions(args.split)          # clean control stream included
     if args.conditions:
         conds = [(c.split(":")[0], int(c.split(":")[1])) for c in args.conditions]
@@ -128,7 +137,7 @@ def main():
         idx = np.concatenate([clean, shift])
         n_clean = len(clean)
         for name, sev in conds:
-            fn = eta_path(args.ckpt, args.split, seed, name, sev)
+            fn = eta_path(out_ck, args.split, seed, name, sev)
             if os.path.exists(fn):
                 continue
             t1 = time.time()
@@ -143,7 +152,26 @@ def main():
                     x[m] = corrupt(x[m], name, sev, ii[sh], BASE_SEED)
                 return data.normalize(x).to(memory_format=torch.channels_last)
 
-            lg, n_sel = run_stream(base, imgs_fn, len(idx) // BATCH)
+            if args.proxy:
+                from .proxy import FeatureTap, load_rot_head, rotate, rotation_labels
+                head = load_rot_head(args.ckpt, device)
+
+                def proxy_fn(model, x, b, name=name, sev=sev):
+                    ii = idx[b * BATCH:(b + 1) * BATCH]
+                    pos = np.arange(b * BATCH, b * BATCH + len(ii))
+                    r = np.where(pos >= n_clean, rotation_labels(name, sev, ii), rotation_labels("clean", 0, ii))
+                    tap = FeatureTap(model)
+                    with torch.autocast("cuda", dtype=torch.float16):
+                        model(rotate(x, r).contiguous(memory_format=torch.channels_last))
+                    pr = torch.softmax(head(tap.feat.float()), 1).cpu().numpy().astype(np.float16)
+                    tap.remove()
+                    return pr
+
+                lg, n_sel, prx = run_stream(base, imgs_fn, len(idx) // BATCH, proxy_fn=proxy_fn)
+                np.save(fn.replace(".npy", "_proxy.tmp.npy"), prx)
+                os.replace(fn.replace(".npy", "_proxy.tmp.npy"), fn.replace(".npy", "_proxy.npy"))
+            else:
+                lg, n_sel = run_stream(base, imgs_fn, len(idx) // BATCH)
             np.save(fn + ".tmp.npy", lg)
             os.replace(fn + ".tmp.npy", fn)
             acc_shift = float((lg[n_clean:].astype(np.float32).argmax(1) == y[shift]).mean())
@@ -155,7 +183,7 @@ def main():
         write_json({"experiment": f"eta_streams_{args.split}_{args.ckpt}", "tag": "MEASURED",
                     "command": command_line(), "environment": env_info(), "streams": log,
                     "runtime_s": time.time() - t0},
-                   f"results/food101c/eta_streams_{args.split}_{args.ckpt}_seeds{'-'.join(map(str, args.seeds))}.json")
+                   f"results/food101c/eta_streams_{args.split}_{out_ck}_seeds{'-'.join(map(str, args.seeds))}.json")
 
 
 if __name__ == "__main__":

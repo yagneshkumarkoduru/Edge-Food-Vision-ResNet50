@@ -152,3 +152,15 @@ def test_shift_curve_monotone_and_matched_size():
     assert np.all(np.diff(curve[:, 0]) <= 1e-12)          # larger delta -> higher threshold -> lower coverage
     s90 = lf.size_at_coverage(curve, 0.90)
     assert s90 is not None and s90 > 1.0
+
+
+def test_proxy_track_long_run_coverage_and_pfc_monotone():
+    rng = np.random.default_rng(9)
+    pp = np.concatenate([rng.beta(9, 1, 3000), rng.beta(3, 2, 6000)])   # proxy gets harder mid-stream
+    tp = lf.proxy_track(pp, 0.1, 0.1, 0.01)
+    err = (pp < tp).astype(float)
+    assert abs(err.mean() - 0.1) <= (1 + 0.01) / (0.01 * len(pp)) + 1e-9
+    m = lf.PFC(0.5, 0.1, 0.1, 0.01, 0.1).fit(np.array([-2.0, -1.0, 0.0]), np.array([-3.0, -2.0, -1.0]), 0.0)
+    assert abs(m.b - 1.0) < 1e-9 and abs(m.a + 1.0) < 1e-9
+    t = m.tau(np.zeros((len(pp), 3)), pp)
+    assert np.all(t <= 0.5 + 1e-12) and t[-1] < t[100]                    # harder proxy -> lower main threshold
