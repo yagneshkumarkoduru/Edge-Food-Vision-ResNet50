@@ -311,3 +311,188 @@ The published 49.79% literal is not reproduced by any measured threshold.
 | Coverage survives INT8 quantization | NEW POSITIVE RESULT, measured: 90.37% recalibrated (target 90%), 90.23% with FP32 q_hat transfer |
 | 87.5% size reduction, 4.71x speedup | NOT REPRODUCED; measured head-only figures are -74.71% size and 0.66x CPU latency (slower). Full-model INT8 requires static conv quantization, not run |
 | 49.79% FLOP reduction | NOT REPRODUCED; measured thresholds give 16.9% to 30.6% with MODEL per-stage fractions |
+
+---
+
+## 8. Food-101-C label-free conformal benchmark and full-model INT8 (2026-12-02) - MEASURED
+
+Code: `src/food101c/` (branch research/food-cp; the full runs shipped commit
+83144891a7c5, and because the instance copy has no .git the `git_commit` field
+in the JSONs reads "unknown", so the commit comes from the run ledger). Per-seed
+artifacts are in `results/food101c/` and the seed aggregate in
+`results/food101c/aggregate.json` (`python -m src.food101c.aggregate results/food101c`).
+Pilot artifacts in `results/food101c/pilot/` come from a 300-step model; they
+check the pipeline and are not evidence. Environment: Tesla T4 (g4dn.xlarge,
+4 vCPU), torch 2.12.1+cu130, torchvision 0.27.1. The official Food-101 archive
+(4,996,278,331 bytes) was downloaded from data.vision.ee.ethz.ch on the instance.
+
+### 8.1 Protocol
+
+- Model: torchvision ResNet-50 (IMAGENET1K_V2), fully fine-tuned on the official
+  train split minus a held-out val split of 75 images per class (7,575 images).
+  The recipe was fixed before any run: SGD Nesterov, lr 0.01, batch 64,
+  10 epochs, cosine schedule, label smoothing 0.1, GPU random-resized crops.
+  Three seeds (0, 1, 2); each model seed doubles as the stream seed.
+- Food-101-C: the 15 ImageNet-C test corruptions x 5 severities, re-implemented
+  in-house from the ImageNet-C 224 px parameter tables. Documented deviations
+  (see `corruptions.py`): procedural frost textures, a parallel glass-blur
+  displacement and simulated JPEG. Images are seeded individually, so the set
+  is reproducible from the archive.
+- Calibration: the clean val split only. Target coverage 0.90 (alpha = 0.10),
+  THR sets {y : p_y >= tau}.
+- Streams: for each seed and condition, 1,024 clean test images followed by
+  8,192 corrupted test images (an abrupt shift), in batches of 64. Metrics are
+  computed on the shifted part. That gives 75 conditions per seed plus a clean
+  control stream.
+- Hyperparameter selection: every hyperparameter was chosen by
+  leave-one-family-out on the val split, using 12 shift families reserved for
+  training. These are the 4 ImageNet-C validation corruptions plus 8 in-house
+  families unlike the test set. This covers the RTC window and quantile level
+  and the step sizes of ACI, DtACI and the tracker. The test corruptions never
+  informed any choice, and each test stream was evaluated once per seed.
+- Baselines:
+  - SplitCP.
+  - ECP1/ECP2 and EACP1/EACP2 (Kasa et al., UAI 2025): the paper rule with
+    max(1, u)^k, and separately the rule in the official code.
+  - ETA, run in the official forward, adapt, forward-again order with the
+    official settings (lr 0.00025, momentum 0.9, batch 64, e_margin 0.4 ln K,
+    d_margin 0.05).
+  - Weighted CP (WCP) with a logistic domain classifier, which needs no labels.
+  - Label-feedback ACI, DtACI and the corrected C-TTA tracker.
+  - An oracle constant threshold that uses the test labels (reference only).
+- RTC (this work): tau_b = min(tau_D, sigmoid(phi_b . beta)). phi_b is a set of
+  six statistics of the model outputs on a sliding window, computed without
+  labels. beta is a linear quantile regression of the oracle logit-threshold,
+  fitted on the training-only shifts. RTC applied to ETA logits is called
+  "RTC+ETA" below.
+
+### 8.2 Base model accuracy - MEASURED (3 seeds)
+
+| Quantity | Value |
+|---|---|
+| Clean test top-1 (25,250 images) | 86.60 +/- 0.09% (86.64, 86.49, 86.66) |
+| Food-101-C mean top-1, source model (75 conditions) | 41.4% (s1 62.0, s3 41.7, s5 21.3) |
+| Food-101-C mean top-1, ETA-adapted streams | 65.0% |
+| Published ResNet-50 full fine-tune (Kornblith et al. 2019) | 87.8% (ours is 1.2 pp lower with an untuned recipe) |
+
+### 8.3 Coverage and set size over 75 conditions - MEASURED (mean +/- sd over 3 seeds)
+
+| Method | Labels at test? | Mean coverage | Mean set size | Worst condition | Conditions >= 0.85 | Severity 5 cov / size |
+|---|---|---|---|---|---|---|
+| SplitCP (static) | no | 0.500 +/- 0.001 | 1.62 | 0.007 | 15% | 0.276 / 1.5 |
+| ECP2 | no | 0.813 +/- 0.017 | 21.45 | 0.449 | 53% | 0.729 / 33.4 |
+| WCP | no | 0.709 +/- 0.019 | 12.42 | 0.325 | 32% | 0.600 / 21.0 |
+| **RTC (ours, no adaptation)** | no | **0.915 +/- 0.010** | 38.64 +/- 1.62 | 0.801 | 95% | 0.905 / 62.5 |
+| ETA + SplitCP | no | 0.732 +/- 0.002 | 1.42 | 0.129 | 34% | 0.562 / 1.3 |
+| EACP1 | no | 0.880 +/- 0.001 | 4.65 | 0.491 | 78% | 0.787 / 6.2 |
+| EACP2 (paper's best) | no | 0.975 +/- 0.001 | 21.79 +/- 0.50 | 0.944 | 100% | 0.967 / 36.6 |
+| **RTC+ETA (ours)** | no | **0.931 +/- 0.003** | **12.99 +/- 0.82** | 0.891 | 100% | 0.927 / 26.1 |
+| C-TTA legacy (sign bug) | yes | 0.153 +/- 0.010 | 0.64 | 0.000 | 9% | 0.024 / 0.1 |
+| C-TTA fixed sign | yes | 0.890 +/- 0.002 | 35.58 | 0.868 | 100% | 0.888 / 59.0 |
+| ACI | yes | 0.900 +/- 0.000 | 46.39 | 0.900 | 100% | 0.900 / 69.6 |
+| DtACI | yes | 0.907 +/- 0.001 | 37.81 | 0.897 | 100% | 0.911 / 62.7 |
+| Oracle, source model | test labels | 0.900 | 35.24 | 0.900 | 100% | 0.900 / 58.7 |
+| Oracle, ETA model | test labels | 0.900 | 9.01 | 0.900 | 100% | 0.900 / 20.0 |
+
+The rule from the official EACP code (no max(1, u)) gives the same numbers as
+the paper rule here (row eacp2_code in the JSON). Under shift, the batch entropy
+quantile always stayed above 1 nat, so the max never changed anything.
+
+Headline (label-free, same model, same streams): **RTC+ETA reaches the nominal
+coverage with mean sets 40% smaller than EACP2.**
+
+- RTC+ETA covers 0.931 on average, and every one of the 75 conditions is at
+  >= 0.89 in the seed mean. Its mean set size is 12.99 against EACP2's 21.79.
+- Its sets are smaller than EACP2's in all 15 corruption families (per-family
+  table in aggregate.json). At severity 5 they are 29% smaller (26.1 vs 36.6).
+- EACP1 has smaller sets (4.65) but misses the target: 0.880 coverage, with 22%
+  of conditions below 0.85. It is therefore not a valid competitor at the
+  nominal level.
+- Without adaptation, RTC is the only label-free method at nominal coverage
+  (0.915, against 0.813 for ECP2 and 0.709 for WCP). Its sets (38.6) are about
+  the same size as those of DtACI (37.8), which needs test labels, and smaller
+  than ACI's (46.4).
+
+Gaps and caveats:
+- RTC+ETA over-covers (0.931 against 0.90). Its sets are 44% above the ETA
+  oracle (9.01); EACP2's are 142% above.
+  - Part of the over-coverage comes from calibration, not from the method. The
+    val split, taken from the noisily labeled official train set, is harder
+    than the cleaned test set. Even static split CP covers 0.936 on the clean
+    test control stream, and every method calibrated on val inherits this bias.
+- RTC gives up worst-case margin to get smaller sets. Its worst-condition
+  coverage is 0.891 with ETA and 0.801 without adaptation, against 0.944 for
+  EACP2. Without adaptation, RTC undercovers the noise and snow families
+  (0.86 to 0.89).
+- RTC carries no finite-sample guarantee. It is an estimator fitted on
+  synthetic training shifts, and the evidence is empirical: 3 seeds over 75
+  held-out conditions.
+
+EACP paper conditions at severity 5 (Food-101-C, mean of 3 seeds, coverage / set size):
+
+| Condition | SplitCP | ETA+SplitCP | ECP2 | EACP2 | RTC+ETA (ours) | ETA oracle |
+|---|---|---|---|---|---|---|
+| contrast | 0.096 / 0.5 | 0.838 / 1.5 | 0.866 / 70.1 | 0.970 / 10.1 | 0.917 / 3.3 | 0.900 / 2.6 |
+| gaussian noise | 0.007 / 0.8 | 0.129 / 0.5 | 0.575 / 58.4 | 0.953 / 77.2 | 0.894 / 62.8 | 0.900 / 59.4 |
+| motion blur | 0.340 / 1.7 | 0.635 / 1.5 | 0.812 / 30.2 | 0.969 / 29.2 | 0.935 / 17.8 | 0.900 / 10.7 |
+| brightness | 0.839 / 1.6 | 0.867 / 1.5 | 0.963 / 7.6 | 0.979 / 8.6 | 0.933 / 2.8 | 0.900 / 1.9 |
+
+Published reference (ImageNet-C, ResNet-50, Kasa et al. Tables 2 and 7): EACP2
+raises contrast s5 coverage from 0.09 to 0.87 at set size 25, and reaches 0.84 on
+gaussian noise s5 at set size 42.7. That is a different dataset, so the numbers
+are not directly comparable. The like-for-like comparison is our faithful EACP2
+reimplementation on Food-101-C in the table above. On gaussian noise s5, RTC+ETA
+is 0.006 below nominal (0.894).
+
+### 8.4 Sign bug on Food-101-C - MEASURED
+
+On the Food-101-C streams, the original C-TTA update (q += gamma (alpha - err))
+collapses to 0.153 mean coverage, and 0.024 at severity 5. The corrected update
+(q += gamma (err - alpha)) holds 0.890 with label feedback. Regression test:
+`tests/test_labelfree.py::test_legacy_sign_collapses_and_fix_recovers`.
+
+### 8.5 Full-model static INT8 - MEASURED (3 seeds, instance CPU, 4 threads available)
+
+Quantization used FX graph-mode static post-training quantization (x86
+backend, default qconfig) with 1,024 clean val images for calibration. Every
+conv, every residual add and the classifier run in INT8.
+
+| Quantity | FP32 | INT8 | Change |
+|---|---|---|---|
+| Serialized state_dict | 95.17 MB | 24.30 MB | -74.5% |
+| Latency batch 1, 1 thread, p50 | 109.1 ms | 26.6 ms | 4.1x faster |
+| Latency batch 1, 4 threads, p50 | 64.5 ms | 12.5 ms | 5.2x faster |
+| Throughput batch 32, 4 threads | 11.5 img/s | 93.3 img/s | 8.1x |
+| Clean test top-1 | 86.60 +/- 0.08% | 84.66 +/- 0.30% | -1.94 pp |
+| Top-1 agreement FP32 vs INT8 | | 92.2% | |
+| Split CP, 100 random half/half test splits | 0.9010 +/- 0.0039, size 1.12 | 0.9010 +/- 0.0040, size 1.21 | paired diff 0.0000 +/- 0.0025 |
+| Split CP with FP32 val threshold transferred (no recalibration) | 0.935, size 1.37 | 0.925, size 1.41 | -1.0 pp |
+| Food-101-C streams (1,024 shifted per condition), SplitCP | 0.504 | 0.470 | -3.4 pp |
+| Food-101-C streams, RTC fitted on FP32, no recalibration | 0.892, size 35.2 | 0.895, size 38.7 | +0.3 pp |
+
+- The latency figures come from a cloud x86 CPU (the Xeon in a g4dn.xlarge),
+  not an edge device.
+- Default PTQ costs 1.9 pp of top-1. No per-layer tuning was tried.
+- The label-free RTC thresholds carry over from FP32 to INT8 without
+  recalibration (0.895 against 0.892 coverage), with sets 10% larger. This
+  measures a transfer on our model; it is not a first: conformal coverage
+  under INT8 has been measured before.
+
+### 8.6 Runs and spend
+
+| Run | Purpose | Instance | Duration | USD |
+|---|---|---|---|---|
+| 20261202-052550-edge-food | pilot | g4dn.xlarge spot 0.2031/h | 13 min (spot interruption) | 0.05 |
+| 20261202-054809-edge-food | pilot rerun, pipeline end to end | g4dn.xlarge on demand 0.526/h | 34 min | 0.30 |
+| 20261202-063245-edge-food | accidental duplicate of seed 0, terminated | g4dn.xlarge on demand | about 3 min | 0.03 |
+| 20261202-063230-edge-food | full, seed 0 | g4dn.xlarge on demand | 2.97 h | 1.56 |
+| 20261202-063918-edge-food | full, seed 1 | g4dn.xlarge on demand | 2.93 h | 1.54 |
+| 20261202-064603-edge-food | full, seed 2 | g4dn.xlarge on demand | 2.99 h | 1.57 |
+| Total | | | | about 5.05 (estimate before launch: 6.3) |
+
+- Spot prices come from describe-spot-price-history at launch. On-demand prices
+  are the published us-east-1 Linux rate for g4dn.xlarge.
+- Durations come from the start and end records in the run ledger.
+- Spot would have been cheaper (about 1.8 USD for the three full runs), but no
+  spot capacity was available in any zone at launch time.
+- All instances were confirmed terminated on 2026-12-02.

@@ -1,0 +1,94 @@
+{
+ "experiment": "goal2b_finetune_seed1",
+ "tag": "MEASURED",
+ "command": "python src/food101c/finetune.py --seeds 1 --lr 0.01 --epochs 10",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "torch": "2.12.1+cu130",
+  "torchvision": "0.27.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "date_utc": "2026-12-02T07:20:45+00:00",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive food-101.tar.gz from data.vision.ee.ethz.ch, Content-Length 4996278331, Last-Modified 2014-07-09"
+ },
+ "run": {
+  "seed": 1,
+  "lr": 0.01,
+  "epochs": 10,
+  "wd": 5e-05,
+  "batch": 64,
+  "weights": "V2",
+  "history": [
+   {
+    "epoch": 1,
+    "train_loss": 3.20040742925635,
+    "val_top1": 0.645016501650165,
+    "elapsed_s": 222.29613399505615
+   },
+   {
+    "epoch": 2,
+    "train_loss": 1.8628253007718656,
+    "val_top1": 0.7172277227722772,
+    "elapsed_s": 421.1504895687103
+   },
+   {
+    "epoch": 3,
+    "train_loss": 1.6281386883605813,
+    "val_top1": 0.7696369636963697,
+    "elapsed_s": 622.0481877326965
+   },
+   {
+    "epoch": 4,
+    "train_loss": 1.4945322636707288,
+    "val_top1": 0.787986798679868,
+    "elapsed_s": 824.0560994148254
+   },
+   {
+    "epoch": 5,
+    "train_loss": 1.395043466460537,
+    "val_top1": 0.801980198019802,
+    "elapsed_s": 1025.426918745041
+   },
+   {
+    "epoch": 6,
+    "train_loss": 1.3098661840241839,
+    "val_top1": 0.8124092409240924,
+    "elapsed_s": 1227.953392982483
+   },
+   {
+    "epoch": 7,
+    "train_loss": 1.2425165283847863,
+    "val_top1": 0.8217821782178217,
+    "elapsed_s": 1430.5429227352142
+   },
+   {
+    "epoch": 8,
+    "train_loss": 1.1892015729151981,
+    "val_top1": 0.8215181518151815,
+    "elapsed_s": 1629.4404747486115
+   },
+   {
+    "epoch": 9,
+    "train_loss": 1.158310042132794,
+    "val_top1": 0.8237623762376237,
+    "elapsed_s": 1829.2556042671204
+   },
+   {
+    "epoch": 10,
+    "train_loss": 1.1400094759856032,
+    "val_top1": 0.8233663366336633,
+    "elapsed_s": 2031.9484779834747
+   }
+  ],
+  "val_top1": 0.8233663366336633,
+  "train_time_s": 2031.956549167633,
+  "train_images": 68175,
+  "test_top1": 0.8649108910891089
+ }
+}

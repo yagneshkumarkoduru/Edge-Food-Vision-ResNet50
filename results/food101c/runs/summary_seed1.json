@@ -1,0 +1,22 @@
+{
+ "seed": 1,
+ "pilot": 0,
+ "epochs": 10,
+ "lr": 0.01,
+ "status": "ok",
+ "stage_times": [
+  "0 env",
+  "23 data",
+  "96 decode",
+  "362 finetune",
+  "2454 source logits",
+  "4143 eta val",
+  "5223 eta test",
+  "7777 cache upload",
+  "7799 bench tune",
+  "8251 bench test",
+  "8348 int8",
+  "10528 done",
+  ""
+ ]
+}
