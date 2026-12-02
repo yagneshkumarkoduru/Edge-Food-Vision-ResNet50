@@ -41,7 +41,14 @@ TEST_CORRUPTIONS = [
     "contrast", "elastic_transform", "pixelate", "jpeg_compression",
 ]
 VAL_CORRUPTIONS = ["speckle_noise", "gaussian_blur", "spatter", "saturate"]
-ALL_CORRUPTIONS = TEST_CORRUPTIONS + VAL_CORRUPTIONS
+# Extra training-only shift families (never used at test time), in the spirit of
+# the ImageNet-C-bar families of Mintun, Kirillov and Xie (NeurIPS 2021): chosen to
+# be perceptually unlike the 15 test corruptions. The parameter tables are our own
+# and are not claimed to reproduce ImageNet-C-bar.
+EXTRA_TRAIN_SHIFTS = ["plasma_noise", "checkerboard_cutout", "single_freq_grating", "concentric_sine",
+                      "sparkles", "inverse_sparkles", "brownish_noise", "posterize"]
+TRAIN_SHIFTS = VAL_CORRUPTIONS + EXTRA_TRAIN_SHIFTS
+ALL_CORRUPTIONS = TEST_CORRUPTIONS + VAL_CORRUPTIONS + EXTRA_TRAIN_SHIFTS
 _CID = {n: i for i, n in enumerate(ALL_CORRUPTIONS)}
 
 
@@ -551,6 +558,128 @@ def spatter(x, s, seeds):
     return torch.stack(out)
 
 
+# ----------------------------------------------------------------------------
+# extra training-only shift families (used only to fit label-free estimators)
+# ----------------------------------------------------------------------------
+
+def _per_image(x, seeds, fn):
+    return torch.stack([fn(x[i], _gen(sd, x.device), np.random.default_rng(sd)) for i, sd in enumerate(seeds)])
+
+
+def plasma_noise(x, s, seeds):
+    c = [0.15, 0.25, 0.35, 0.5, 0.7][s - 1]
+    H, W = x.shape[-2:]
+
+    def f(img, g, rng):
+        pf = torch.tensor(plasma_fractal(rng, 256, 1.75)[:H, :W], dtype=torch.float32, device=x.device)
+        pc = torch.tensor(plasma_fractal(rng, 256, 1.75)[:H, :W], dtype=torch.float32, device=x.device)
+        return img + c * (pf - 0.5)[None] + 0.5 * c * (pc - 0.5)[None] * torch.tensor([1.0, -0.5, -0.5], device=x.device).view(3, 1, 1)
+    return _per_image(x, seeds, f)
+
+
+def checkerboard_cutout(x, s, seeds):
+    c = [(48, 0.15), (40, 0.25), (32, 0.35), (24, 0.45), (16, 0.5)][s - 1]   # cell size, fraction of cells removed
+    H, W = x.shape[-2:]
+
+    def f(img, g, rng):
+        cell = c[0]
+        oy, ox = int(rng.integers(0, cell)), int(rng.integers(0, cell))
+        yy = (torch.arange(H, device=x.device) + oy) // cell
+        xx = (torch.arange(W, device=x.device) + ox) // cell
+        ny, nx = int(yy.max()) + 1, int(xx.max()) + 1
+        drop = torch.rand((ny, nx), generator=g, device=x.device) < c[1]
+        m = drop[yy][:, xx].float()[None]
+        return img * (1 - m) + 0.5 * m
+    return _per_image(x, seeds, f)
+
+
+def single_freq_grating(x, s, seeds):
+    c = [0.08, 0.14, 0.2, 0.28, 0.38][s - 1]
+    H, W = x.shape[-2:]
+    yy, xx = torch.meshgrid(torch.arange(H, device=x.device, dtype=torch.float32),
+                            torch.arange(W, device=x.device, dtype=torch.float32), indexing="ij")
+
+    def f(img, g, rng):
+        freq = rng.uniform(4, 40) / W
+        th = rng.uniform(0, np.pi)
+        ph = rng.uniform(0, 2 * np.pi)
+        wave = torch.sin(2 * np.pi * freq * (np.cos(th) * xx + np.sin(th) * yy) + ph)
+        return img + c * wave[None]
+    return _per_image(x, seeds, f)
+
+
+def concentric_sine(x, s, seeds):
+    c = [0.1, 0.16, 0.22, 0.3, 0.4][s - 1]
+    H, W = x.shape[-2:]
+    yy, xx = torch.meshgrid(torch.arange(H, device=x.device, dtype=torch.float32),
+                            torch.arange(W, device=x.device, dtype=torch.float32), indexing="ij")
+
+    def f(img, g, rng):
+        cy, cx = rng.uniform(0, H), rng.uniform(0, W)
+        period = rng.uniform(6, 30)
+        r = torch.sqrt((yy - cy) ** 2 + (xx - cx) ** 2)
+        return img + c * torch.sin(2 * np.pi * r / period)[None]
+    return _per_image(x, seeds, f)
+
+
+def _discs(H, W, n, rmin, rmax, g, device):
+    yy, xx = torch.meshgrid(torch.arange(H, device=device, dtype=torch.float32),
+                            torch.arange(W, device=device, dtype=torch.float32), indexing="ij")
+    cy = torch.rand(n, generator=g, device=device) * H
+    cx = torch.rand(n, generator=g, device=device) * W
+    r = rmin + torch.rand(n, generator=g, device=device) * (rmax - rmin)
+    d2 = (yy[None] - cy.view(-1, 1, 1)) ** 2 + (xx[None] - cx.view(-1, 1, 1)) ** 2
+    soft = torch.clamp(1.0 - torch.sqrt(d2) / r.view(-1, 1, 1), 0, 1)
+    return soft.amax(0)
+
+
+def sparkles(x, s, seeds):
+    c = [(40, 1.0, 3.0), (80, 1.0, 3.5), (140, 1.5, 4.0), (220, 1.5, 4.5), (320, 2.0, 5.0)][s - 1]
+    H, W = x.shape[-2:]
+
+    def f(img, g, rng):
+        m = torch.clamp(_discs(H, W, c[0], c[1], c[2], g, x.device) * 2.0, 0, 1)[None]
+        return img * (1 - m) + m
+    return _per_image(x, seeds, f)
+
+
+def inverse_sparkles(x, s, seeds):
+    c = [(20, 3.0, 8.0), (35, 4.0, 10.0), (50, 5.0, 12.0), (70, 6.0, 14.0), (90, 7.0, 16.0)][s - 1]
+    H, W = x.shape[-2:]
+
+    def f(img, g, rng):
+        m = torch.clamp(_discs(H, W, c[0], c[1], c[2], g, x.device) * 1.5, 0, 1)[None]
+        return img * (1 - m)
+    return _per_image(x, seeds, f)
+
+
+def brownish_noise(x, s, seeds):
+    c = [0.06, 0.1, 0.15, 0.2, 0.28][s - 1]
+    H, W = x.shape[-2:]
+    fy = torch.fft.fftfreq(H, device=x.device).view(-1, 1)
+    fx = torch.fft.rfftfreq(W, device=x.device).view(1, -1)
+    amp = 1.0 / torch.sqrt(fy ** 2 + fx ** 2).clamp_min(1.0 / max(H, W))   # 1/f amplitude (1/f^2 power)
+    amp[0, 0] = 0.0
+
+    def f(img, g, rng):
+        n = torch.randn((3, H, W), generator=g, device=x.device)
+        n = torch.fft.irfft2(torch.fft.rfft2(n) * amp, s=(H, W))
+        n = n / n.std().clamp_min(1e-8)
+        return img + c * n
+    return _per_image(x, seeds, f)
+
+
+def posterize(x, s, seeds):
+    bits = [4, 3, 3, 2, 2][s - 1]
+    jitter = [0.0, 0.0, 0.05, 0.05, 0.1][s - 1]
+    levels = 2 ** bits - 1
+
+    def f(img, g, rng):
+        y = img + jitter * (torch.rand(img.shape, generator=g, device=x.device) - 0.5)
+        return torch.round(y.clamp(0, 1) * levels) / levels
+    return _per_image(x, seeds, f)
+
+
 CORRUPTION_FNS = {
     "gaussian_noise": gaussian_noise, "shot_noise": shot_noise, "impulse_noise": impulse_noise,
     "defocus_blur": defocus_blur, "glass_blur": glass_blur, "motion_blur": motion_blur,
@@ -559,6 +688,10 @@ CORRUPTION_FNS = {
     "jpeg_compression": jpeg_compression,
     "speckle_noise": speckle_noise, "gaussian_blur": gaussian_blur, "spatter": spatter,
     "saturate": saturate,
+    "plasma_noise": plasma_noise, "checkerboard_cutout": checkerboard_cutout,
+    "single_freq_grating": single_freq_grating, "concentric_sine": concentric_sine,
+    "sparkles": sparkles, "inverse_sparkles": inverse_sparkles, "brownish_noise": brownish_noise,
+    "posterize": posterize,
 }
 
 

@@ -83,6 +83,19 @@ def run_qtrack(p_true, q0, alpha, gamma):
     return out
 
 
+def legacy_tracker(p_true, q0, alpha, gamma):
+    """The pre-fix repository update q += gamma (alpha - err), clipped to [0.05, 0.99]
+    (sign bug: a miss SHRINKS the set {p >= 1 - q}). Kept only to measure the bug."""
+    S, T = p_true.shape
+    q = np.full(S, float(q0))
+    out = np.empty((S, T))
+    for t in range(T):
+        out[:, t] = q
+        err = (p_true[:, t] < 1.0 - q).astype(np.float64)
+        q = np.clip(q + gamma * (alpha - err), 0.05, 0.99)
+    return out
+
+
 class CalQuantile:
     """Vectorized q(level) = ceil((n+1)(1-a))-th smallest calibration score."""
 

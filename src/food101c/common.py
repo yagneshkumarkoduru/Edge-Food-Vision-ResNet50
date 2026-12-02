@@ -15,7 +15,7 @@ import torchvision
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LOCK = os.environ.get("GPU_LOCK", os.path.abspath(os.path.join(REPO, "..", "..", "gpu.lock")))
-TASK = "food-conformal"
+TASK = "food-cp"
 
 
 def git_commit():
@@ -59,7 +59,7 @@ def command_line():
 
 
 def write_json(obj, rel_path):
-    path = os.path.join(REPO, rel_path)
+    path = os.path.join(os.environ.get("RESULTS_ROOT", REPO), rel_path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
     def conv(o):

@@ -54,18 +54,6 @@ def train_head_old_recipe(X, y, device):
     return head.eval()
 
 
-def legacy_tracker(p_true, q0, alpha, gamma):
-    """The pre-fix update q += gamma (alpha - err), clipped to [0.05, 0.99]."""
-    S, T = p_true.shape
-    q = np.full(S, float(q0))
-    out = np.empty((S, T))
-    for t in range(T):
-        out[:, t] = q
-        err = (p_true[:, t] < 1.0 - q).astype(np.float64)
-        q = np.clip(q + gamma * (alpha - err), 0.05, 0.99)
-    return out
-
-
 def main():
     device = "cuda"
     t0 = time.time()
@@ -119,7 +107,7 @@ def main():
         T = pt.shape[1]
         methods = {"static": co.run_static(pt, q_hat)}
         for g in GAMMAS:
-            methods[f"legacy_wrong_sign_g{g}"] = legacy_tracker(pt, q_hat, ALPHA, g)
+            methods[f"legacy_wrong_sign_g{g}"] = co.legacy_tracker(pt, q_hat, ALPHA, g)
             methods[f"qtrack_fixed_g{g}"] = co.run_qtrack(pt, q_hat, ALPHA, g)
             methods[f"aci_g{g}"] = co.run_aci(pt, cal_scores, ALPHA, g)
         methods["dtaci_I100"] = co.run_dtaci(pt, cal_scores, ALPHA, I=100)

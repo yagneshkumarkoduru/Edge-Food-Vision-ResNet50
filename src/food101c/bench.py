@@ -1,257 +1,335 @@
 """
-Food-101-C online conformal benchmark (CPU, from cached logits).
+Food-101-C online / label-free conformal benchmark (CPU, from cached logits).
 
-Methods (alpha = 0.10, LAC score):
-  static      split CP on clean calibration (no adaptation)
-  qtrack      corrected C-TTA quantile tracking (labels, per step)
-  aci         ACI (labels)                       dtaci  DtACI (labels)
-  ecp1/ecp2   ECP, linear / quadratic entropy scaling (label-free, batch 64)
-  eta_static  split CP threshold on ETA-adapted logits
-  eacp1/eacp2 EACP = ETA adaptation + ECP (label-free)
-  pmc         Posterior-Mass Conformal, this work (label-free)
-  pmc_eta     PMC on ETA-adapted logits (label-free)
-  oracle      split CP recalibrated on labeled corrupted calibration images (reference only)
+alpha = 0.10 (target coverage 0.90), THR / LAC sets {y : p_y >= tau}, calibration
+on the clean labeled val split (7,575 images held out from training).
 
-Modes:
-  --mode tune : val split, 4 held-out validation corruptions; grid-search the
-                hyperparameters of qtrack / aci / dtaci / pmc; selection rule:
-                smallest mean set size among configs whose mean shifted coverage
-                is >= 0.89; writes results/food101c/bench_val_tuning.json
-  --mode test : test split, 15 test corruptions x 5 severities, the chosen
-                hyperparameters, seeds; writes results/food101c/bench_test.json
+Streams (src/food101c/streams.py): per seed, n_clean clean images then n_shift
+images under one condition; metrics are computed on the shifted part.
+
+Methods
+  label-free, source model (no adaptation):
+    splitcp      static split CP threshold tau_D
+    ecp1, ecp2   ECP (Kasa et al. 2025), linear / quadratic entropy scaling
+    wcp          weighted CP with a label-free logistic domain classifier
+    rtc          regressed-threshold conformal (this work)
+  label-free, ETA-adapted model (EATA without Fisher, official EACP settings):
+    eta_splitcp  tau_D on ETA logits
+    eacp1, eacp2 EACP (paper rule, max(1, u)); eacp2_code: official-code rule (no max)
+    rtc_eta      this work on ETA logits
+  label feedback after every prediction (not label-free; reference):
+    ctta_legacy  the original repository update q += gamma (alpha - err) (sign bug)
+    ctta_fixed   the corrected update q += gamma (err - alpha) (quantile tracking)
+    aci, dtaci   Gibbs and Candes 2021 / 2024
+  oracle (uses the test labels of the condition; reference only):
+    oracle, oracle_eta  constant threshold = alpha-quantile of the shifted p_true
+
+Modes
+  --mode tune : val split, training-only shift families (src/food101c/corruptions.py
+                TRAIN_SHIFTS) + clean. Fits / selects RTC (window, rho) by
+                leave-one-family-out and the label-feedback step sizes. Writes
+                results/food101c/bench_tune_<ckpt>_seed<s>.json and a pickle of the
+                fitted RTC models in the cache directory.
+  --mode test : test split, clean + 15 corruptions x 5 severities, chosen settings.
+                Writes results/food101c/bench_test_<ckpt>_seed<s>.json.
 """
 
 import argparse
-import itertools
-import json
 import os
+import pickle
 import time
 
 import numpy as np
 
 from . import conformal_online as co
 from . import data
-from .common import REPO, command_line, env_info, write_json
-from .corruptions import TEST_CORRUPTIONS, VAL_CORRUPTIONS
-from .streams import BATCH, N_CLEAN, stream_indices
+from . import labelfree as lf
+from .common import command_line, env_info, write_json
+from .corruptions import TEST_CORRUPTIONS, TRAIN_SHIFTS
+from .eta_streams import eta_path
+from .make_logits import logits_path
+from .streams import BATCH, CFG, stream_indices
 
 ALPHA = 0.10
-RECOVERY_WINDOW = 256
+WINDOWS = [256, 512, 1024]
+RHOS = [0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]
+GAMMAS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05]
+DTACI_I = [50, 100, 200, 500]
 
 
-def load_split(ckpt, split):
-    d = os.path.join(data.cache_dir(), f"logits_{ckpt}")
-    y = np.load(os.path.join(data.cache_dir(), f"{split}_labels.npy"))
-    cs = TEST_CORRUPTIONS if split == "test" else VAL_CORRUPTIONS
-    L = {("clean", 0): np.load(os.path.join(d, f"{split}_clean_s0.npy")).astype(np.float32)}
-    for c in cs:
-        for s in range(1, 6):
-            L[(c, s)] = np.load(os.path.join(d, f"{split}_{c}_s{s}.npy")).astype(np.float32)
-    return L, y, [(c, s) for c in cs for s in range(1, 6)]
+def conds(split):
+    cs = TEST_CORRUPTIONS if split == "test" else TRAIN_SHIFTS
+    return [("clean", 0)] + [(c, s) for c in cs for s in range(1, 6)]
 
 
-def metrics(cov, size):
-    cov = np.asarray(cov, dtype=np.float64)
-    size = np.asarray(size, dtype=np.float64)
-    sh_c, sh_s = cov[N_CLEAN:], size[N_CLEAN:]
-    rt = co.recovery_time(cov, N_CLEAN, 1 - ALPHA, 0.02, RECOVERY_WINDOW)
-    return {
-        "shift_coverage": float(sh_c.mean()),
-        "shift_set_size": float(sh_s.mean()),
-        "shift_median_set_size": float(np.median(sh_s)),
-        "shift_first512_coverage": float(sh_c[:512].mean()),
-        "shift_last1024_coverage": float(sh_c[-1024:].mean()),
-        "clean_coverage": float(cov[:N_CLEAN].mean()),
-        "clean_set_size": float(size[:N_CLEAN].mean()),
-        "recovery_steps": rt,
-    }
+class Store:
+    def __init__(self, ckpt, seed):
+        self.ckpt, self.seed = ckpt, seed
+        self.y = {sp: np.load(os.path.join(data.cache_dir(), f"{sp}_labels.npy")) for sp in ["val", "test"]}
+        self._clean = {}
+
+    def clean_logits(self, split):
+        if split not in self._clean:
+            self._clean[split] = np.load(logits_path(self.ckpt, split, "clean", 0)).astype(np.float32)
+        return self._clean[split]
+
+    def stream(self, split, name, sev, kind):
+        clean, shift = stream_indices(split, self.seed)
+        ys = np.concatenate([self.y[split][clean], self.y[split][shift]])
+        if kind == "src":
+            zc = self.clean_logits(split)
+            zs = zc if sev == 0 else np.load(logits_path(self.ckpt, split, name, sev)).astype(np.float32)
+            z = np.concatenate([zc[clean], zs[shift]])
+        else:
+            z = np.load(eta_path(self.ckpt, split, self.seed, name, sev)).astype(np.float32)
+        assert np.isfinite(z).all(), (split, name, sev, kind)
+        return lf.softmax(z).astype(np.float32), ys, len(clean)
+
+    def calibration(self):
+        zc = self.clean_logits("val")
+        yv = self.y["val"]
+        P = lf.softmax(zc)
+        pt = P[np.arange(len(yv)), yv]
+        return P, yv, pt
 
 
-def run_seed(L, y, conds, split, seed, hp, eta_dir=None, methods=None):
-    cal, clean, shift = stream_indices(split, seed)
-    idx = np.concatenate([clean, shift])
-    ys = y[idx]
-    zc = L[("clean", 0)]
-    p_cal = co.softmax(zc[cal])
-    cal_scores = 1.0 - p_cal[np.arange(len(cal)), y[cal]]
-    q_hat = co.conformal_quantile(cal_scores, ALPHA)
-    pmc_models = {}
-    out = {m: {} for m in methods}
-    # stream logits / probs per condition
-    Z = np.stack([np.concatenate([zc[clean], L[k][shift]]) for k in conds])        # [C, T, K]
-    P = co.softmax(Z).astype(np.float32)
-    PT = P[:, np.arange(len(idx)), ys]                                             # [C, T]
-
-    def record(name, k, cov, size):
-        out[name][f"{k[0]}/s{k[1]}"] = metrics(cov, size)
-
-    label_methods = {}
-    if "static" in methods:
-        label_methods["static"] = co.run_static(PT, q_hat)
-    if "qtrack" in methods:
-        label_methods["qtrack"] = co.run_qtrack(PT, q_hat, ALPHA, hp["qtrack"]["gamma"])
-    if "aci" in methods:
-        label_methods["aci"] = co.run_aci(PT, cal_scores, ALPHA, hp["aci"]["gamma"])
-    if "dtaci" in methods:
-        label_methods["dtaci"] = co.run_dtaci(PT, cal_scores, ALPHA, I=hp["dtaci"]["I"])
-    for name, Q in label_methods.items():
-        for ci, k in enumerate(conds):
-            cov = co.covered(PT[ci], Q[ci])
-            size = co.set_sizes(P[ci], Q[ci])
-            record(name, k, cov, size)
-
-    for ci, k in enumerate(conds):
-        if "ecp1" in methods or "ecp2" in methods:
-            for order in (1, 2):
-                if f"ecp{order}" in methods:
-                    q = co.ecp_thresholds(P[ci], q_hat, ALPHA, BATCH, order)
-                    record(f"ecp{order}", k, co.covered(PT[ci], q), co.set_sizes(P[ci], q))
-        if "pmc" in methods:
-            key = (hp["pmc"]["window"], hp["pmc"]["margin"])
-            if key not in pmc_models:
-                pmc_models[key] = co.PMC(zc[cal], y[cal], ALPHA, margin=key[1], window=key[0])
-            temps, thr, _ = pmc_models[key].run(Z[ci], BATCH)
-            cov, size = co.pmc_eval(Z[ci], ys, temps, thr)
-            record("pmc", k, cov, size)
-        if "oracle" in methods:
-            pc = co.softmax(L[k][cal])
-            qo = co.conformal_quantile(1.0 - pc[np.arange(len(cal)), y[cal]], ALPHA)
-            q = np.where(np.arange(len(idx)) < N_CLEAN, q_hat, qo)
-            record("oracle", k, co.covered(PT[ci], q), co.set_sizes(P[ci], q))
-        if eta_dir is not None:
-            fn = os.path.join(eta_dir, f"{split}_seed{seed}_{k[0]}_s{k[1]}.npy")
-            if not os.path.exists(fn):
-                continue
-            Ze = np.load(fn).astype(np.float32)
-            Pe = co.softmax(Ze).astype(np.float32)
-            pte = Pe[np.arange(len(idx)), ys]
-            if "eta_static" in methods:
-                record("eta_static", k, co.covered(pte, q_hat), co.set_sizes(Pe, q_hat))
-            for order in (1, 2):
-                if f"eacp{order}" in methods:
-                    q = co.ecp_thresholds(Pe, q_hat, ALPHA, BATCH, order)
-                    record(f"eacp{order}", k, co.covered(pte, q), co.set_sizes(Pe, q))
-            if "pmc_eta" in methods:
-                key = (hp["pmc"]["window"], hp["pmc"]["margin"])
-                if key not in pmc_models:
-                    pmc_models[key] = co.PMC(zc[cal], y[cal], ALPHA, margin=key[1], window=key[0])
-                temps, thr, _ = pmc_models[key].run(Ze, BATCH)
-                cov, size = co.pmc_eval(Ze, ys, temps, thr)
-                record("pmc_eta", k, cov, size)
-    return out, {"q_hat": q_hat}
+def metrics(cov, size, n_clean):
+    c, s = np.asarray(cov, float)[n_clean:], np.asarray(size, float)[n_clean:]
+    h = len(c) // 2
+    return {"coverage": float(c.mean()), "set_size": float(s.mean()), "median_set_size": float(np.median(s)),
+            "coverage_second_half": float(c[h:].mean()), "coverage_first512": float(c[:512].mean()),
+            "set_size_second_half": float(s[h:].mean()),
+            "clean_prefix_coverage": float(np.asarray(cov, float)[:n_clean].mean()),
+            "clean_prefix_set_size": float(np.asarray(size, float)[:n_clean].mean())}
 
 
-def summarize(per_seed, conds):
-    """Mean over conditions per seed, then mean/std over seeds; also per severity and per corruption."""
-    seeds = sorted(per_seed)
-    methods = per_seed[seeds[0]].keys()
-    summ = {}
-    for m in methods:
-        keys = [f"{c}/s{s}" for c, s in conds if f"{c}/s{s}" in per_seed[seeds[0]][m]]
-        if not keys:
-            continue
-        res = {"n_conditions": len(keys)}
-        for metric in ["shift_coverage", "shift_set_size", "shift_first512_coverage", "clean_coverage", "clean_set_size"]:
-            vals = [np.mean([per_seed[s][m][k][metric] for k in keys]) for s in seeds]
-            res[metric] = {"mean": float(np.mean(vals)), "std": float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0,
-                           "seeds": [float(v) for v in vals]}
-        gaps = [np.mean([abs(per_seed[s][m][k]["shift_coverage"] - (1 - ALPHA)) for k in keys]) for s in seeds]
-        res["mean_abs_coverage_gap"] = {"mean": float(np.mean(gaps)), "std": float(np.std(gaps, ddof=1)) if len(gaps) > 1 else 0.0}
-        worst = [min(per_seed[s][m][k]["shift_coverage"] for k in keys) for s in seeds]
-        res["worst_condition_coverage"] = {"mean": float(np.mean(worst)), "seeds": worst}
-        frac = [np.mean([per_seed[s][m][k]["shift_coverage"] >= 0.85 for k in keys]) for s in seeds]
-        res["frac_conditions_cov_ge_0.85"] = float(np.mean(frac))
-        rts = [per_seed[s][m][k]["recovery_steps"] for s in seeds for k in keys]
-        rec = [r for r in rts if r is not None]
-        res["recovery"] = {"frac_recovered": len(rec) / len(rts), "median_steps_if_recovered": float(np.median(rec)) if rec else None}
-        sev = {}
-        for sv in range(1, 6):
-            kk = [k for k in keys if k.endswith(f"/s{sv}")]
-            sev[sv] = {
-                "shift_coverage": float(np.mean([per_seed[s][m][k]["shift_coverage"] for s in seeds for k in kk])),
-                "shift_set_size": float(np.mean([per_seed[s][m][k]["shift_set_size"] for s in seeds for k in kk])),
-            }
-        res["per_severity"] = sev
-        cor = {}
-        for c in sorted({k.split("/")[0] for k in keys}):
-            kk = [k for k in keys if k.startswith(c + "/")]
-            cor[c] = {
-                "shift_coverage": float(np.mean([per_seed[s][m][k]["shift_coverage"] for s in seeds for k in kk])),
-                "shift_set_size": float(np.mean([per_seed[s][m][k]["shift_set_size"] for s in seeds for k in kk])),
-            }
-        res["per_corruption"] = cor
-        summ[m] = res
-    return summ
+# ----------------------------------------------------------------------------
+# tuning on the val split (training-only shifts)
+# ----------------------------------------------------------------------------
+
+def family(name):
+    return "clean" if name == "clean" else name
 
 
-GRID = {
-    "qtrack": [{"gamma": g} for g in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05]],
-    "aci": [{"gamma": g} for g in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05]],
-    "dtaci": [{"I": i} for i in [50, 100, 200, 500, 1000]],
-    "pmc": [{"window": w, "margin": m} for w in [64, 256, 1024] for m in [0.0, 0.01, 0.02, 0.03, 0.05]],
-}
+def tune_rtc(st, kind, tau_D, t_atc):
+    cl = conds("val")
+    streams = {k: st.stream("val", k[0], k[1], kind) for k in cl}
+    windows = [W for W in WINDOWS if W <= CFG["val"]["n_shift"] // 2]
+    feats = {}
+    for W in windows:
+        feats[W] = {k: lf.window_features(P, BATCH, W, t_atc, ALPHA) for k, (P, ys, nc) in streams.items()}
+    rows = {}
+    for W in windows:
+        for k, (P, ys, nc) in streams.items():
+            pt = P[np.arange(len(ys)), ys][nc:]
+            Fk, tk = lf.training_rows(feats[W][k], nc, BATCH, W, pt, ALPHA)
+            rows[(W, k)] = (Fk, tk)
+    fams = sorted({k[0] for k in cl if k[0] != "clean"})
+    grid = []
+    for W in windows:
+        for rho in RHOS:
+            covs, sizes = [], []
+            per_fam = {}
+            for f in fams:
+                tr = [k for k in cl if k[0] != f]
+                F = np.concatenate([rows[(W, k)][0] for k in tr])
+                t = np.concatenate([rows[(W, k)][1] for k in tr])
+                wts = np.concatenate([np.full(len(rows[(W, k)][1]), 1.0 / max(1, len(rows[(W, k)][1]))) for k in tr])
+                m = lf.RTC(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)
+                for k in [k for k in cl if k[0] == f]:
+                    P, ys, nc = streams[k]
+                    cov, size = lf.eval_sets(P, ys, m.tau(P, feats[W][k]))
+                    mt = metrics(cov, size, nc)
+                    covs.append(mt["coverage"])
+                    sizes.append(mt["set_size"])
+                    per_fam[f"{k[0]}/s{k[1]}"] = mt
+            covs = np.array(covs)
+            grid.append({"window": W, "rho": rho, "lofo_mean_coverage": float(covs.mean()),
+                         "lofo_frac_cov_ge_0.85": float((covs >= 0.85).mean()),
+                         "lofo_min_coverage": float(covs.min()), "lofo_mean_set_size": float(np.mean(sizes)),
+                         "per_condition": per_fam})
+            print(f"[tune rtc/{kind}] W={W} rho={rho}: LOFO cov {covs.mean():.4f} (min {covs.min():.3f}, "
+                  f">=0.85 {np.mean(covs >= 0.85):.2f}) size {np.mean(sizes):.2f}", flush=True)
+    feas = [g for g in grid if g["lofo_mean_coverage"] >= 1 - ALPHA and g["lofo_frac_cov_ge_0.85"] >= 0.9]
+    pick = min(feas, key=lambda g: g["lofo_mean_set_size"]) if feas else max(grid, key=lambda g: g["lofo_mean_coverage"])
+    W, rho = pick["window"], pick["rho"]
+    F = np.concatenate([rows[(W, k)][0] for k in cl])
+    t = np.concatenate([rows[(W, k)][1] for k in cl])
+    wts = np.concatenate([np.full(len(rows[(W, k)][1]), 1.0 / max(1, len(rows[(W, k)][1]))) for k in cl])
+    model = lf.RTC(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)
+    summary = {"chosen": {"window": W, "rho": rho, "feasible": bool(feas)},
+               "rule": "min LOFO mean set size s.t. LOFO mean coverage >= 0.90 and >= 90% of held-out "
+                       "conditions with coverage >= 0.85 (else max LOFO coverage)",
+               "beta": model.beta.tolist(), "feature_names": lf.FEATURE_NAMES,
+               "feature_mu": model.mu.tolist(), "feature_sd": model.sd.tolist(),
+               "grid": [{k: v for k, v in g.items() if k != "per_condition"} for g in grid],
+               "chosen_per_condition_lofo": pick["per_condition"]}
+    return model, summary
 
 
-def tune(ckpt, seeds):
-    L, y, conds = load_split(ckpt, "val")
-    results = {}
-    chosen = {}
-    for method, grid in GRID.items():
+def tune_feedback(st, tau_D, cal_pt):
+    cl = [k for k in conds("val") if k[1] > 0]
+    PT, PS = [], []
+    for k in cl:
+        P, ys, nc = st.stream("val", k[0], k[1], "src")
+        PT.append(P[np.arange(len(ys)), ys])
+        PS.append(P)
+    PT = np.stack(PT)
+    nc = st.stream("val", "clean", 0, "src")[2]
+    cal_scores = 1.0 - cal_pt
+    q0 = 1.0 - tau_D
+    out, chosen = {}, {}
+    cands = {"ctta_fixed": [("gamma", g, lambda g=g: co.run_qtrack(PT, q0, ALPHA, g)) for g in GAMMAS],
+             "aci": [("gamma", g, lambda g=g: co.run_aci(PT, cal_scores, ALPHA, g)) for g in GAMMAS],
+             "dtaci": [("I", i, lambda i=i: co.run_dtaci(PT, cal_scores, ALPHA, I=i)) for i in DTACI_I]}
+    for name, lst in cands.items():
         rows = []
-        for cfg in grid:
-            hp = {method: cfg}
-            per_seed = {}
-            for s in seeds:
-                per_seed[s], _ = run_seed(L, y, conds, "val", s, hp, methods=[method])
-            sm = summarize(per_seed, conds)[method]
-            rows.append({"config": cfg, "shift_coverage": sm["shift_coverage"]["mean"],
-                         "shift_set_size": sm["shift_set_size"]["mean"],
-                         "worst_condition_coverage": sm["worst_condition_coverage"]["mean"],
-                         "recovery": sm["recovery"]})
-            print(f"[tune] {method} {cfg}: cov {rows[-1]['shift_coverage']:.4f} size {rows[-1]['shift_set_size']:.2f}", flush=True)
-        feas = [r for r in rows if r["shift_coverage"] >= 0.89]
-        pick = min(feas, key=lambda r: r["shift_set_size"]) if feas else max(rows, key=lambda r: r["shift_coverage"])
-        chosen[method] = pick["config"]
-        results[method] = rows
-    return {"grid_results": results, "chosen": chosen, "rule": "min mean shifted set size s.t. mean shifted coverage >= 0.89 "
-            "(else max coverage); val split, 4 ImageNet-C validation corruptions x 5 severities"}
+        for pname, val, fn in lst:
+            Q = fn()
+            covs, sizes = [], []
+            for ci in range(len(cl)):
+                tau = 1.0 - Q[ci]
+                cov = PT[ci] >= tau
+                size = (PS[ci] >= tau[:, None]).sum(1)
+                mt = metrics(cov, size, nc)
+                covs.append(mt["coverage"])
+                sizes.append(mt["set_size"])
+            rows.append({pname: val, "mean_coverage": float(np.mean(covs)), "mean_set_size": float(np.mean(sizes))})
+            print(f"[tune {name}] {pname}={val}: cov {np.mean(covs):.4f} size {np.mean(sizes):.2f}", flush=True)
+        feas = [r for r in rows if r["mean_coverage"] >= 1 - ALPHA]
+        pick = min(feas, key=lambda r: r["mean_set_size"]) if feas else max(rows, key=lambda r: r["mean_coverage"])
+        chosen[name] = pick
+        out[name] = rows
+    return chosen, out
+
+
+# ----------------------------------------------------------------------------
+# test
+# ----------------------------------------------------------------------------
+
+def run_test(st, tau_D, t_atc, cal, rtc_models, fb):
+    P_cal, y_cal, pt_cal = cal
+    cal_scores = 1.0 - pt_cal
+    q0 = 1.0 - tau_D
+    res = {}
+    for k in conds("test"):
+        key = f"{k[0]}/s{k[1]}"
+        t1 = time.time()
+        r = {}
+        P, ys, nc = st.stream("test", k[0], k[1], "src")
+        pt = P[np.arange(len(ys)), ys]
+        taus = {
+            "splitcp": np.full(len(ys), tau_D),
+            "ecp1": lf.ecp_tau(P, tau_D, ALPHA, BATCH, 1),
+            "ecp2": lf.ecp_tau(P, tau_D, ALPHA, BATCH, 2),
+            "wcp": lf.wcp_tau(P, P_cal, pt_cal, ALPHA, BATCH, seed=st.seed),
+            "rtc": rtc_models["src"].tau(P),
+            "ctta_legacy": 1.0 - co.legacy_tracker(pt[None], q0, ALPHA, 0.01)[0],
+            "ctta_fixed": 1.0 - co.run_qtrack(pt[None], q0, ALPHA, fb["ctta_fixed"]["gamma"])[0],
+            "aci": 1.0 - co.run_aci(pt[None], cal_scores, ALPHA, fb["aci"]["gamma"])[0],
+            "dtaci": 1.0 - co.run_dtaci(pt[None], cal_scores, ALPHA, I=fb["dtaci"]["I"])[0],
+        }
+        o = np.full(len(ys), tau_D)
+        o[nc:] = np.quantile(pt[nc:], ALPHA)
+        taus["oracle"] = o
+        for m, tau in taus.items():
+            r[m] = metrics(*lf.eval_sets(P, ys, tau), nc)
+        r["_top1_shift"] = float((P[nc:].argmax(1) == ys[nc:]).mean())
+        if os.path.exists(eta_path(st.ckpt, "test", st.seed, k[0], k[1])):
+            Pe, ye, nce = st.stream("test", k[0], k[1], "eta")
+            pte = Pe[np.arange(len(ye)), ye]
+            o = np.full(len(ye), tau_D)
+            o[nce:] = np.quantile(pte[nce:], ALPHA)
+            taus_e = {
+                "eta_splitcp": np.full(len(ye), tau_D),
+                "eacp1": lf.ecp_tau(Pe, tau_D, ALPHA, BATCH, 1),
+                "eacp2": lf.ecp_tau(Pe, tau_D, ALPHA, BATCH, 2),
+                "eacp2_code": lf.ecp_tau(Pe, tau_D, ALPHA, BATCH, 2, paper_max=False),
+                "rtc_eta": rtc_models["eta"].tau(Pe) if "eta" in rtc_models else None,
+                "oracle_eta": o,
+            }
+            for m, tau in taus_e.items():
+                if tau is not None:
+                    r[m] = metrics(*lf.eval_sets(Pe, ye, tau), nce)
+            r["_top1_shift_eta"] = float((Pe[nce:].argmax(1) == ye[nce:]).mean())
+        res[key] = r
+        print(f"[test] {key} ({time.time()-t1:.0f}s) " + " ".join(
+            f"{m}={v['coverage']:.3f}/{v['set_size']:.1f}" for m, v in r.items() if not m.startswith("_")), flush=True)
+    return res
+
+
+def summarize(res):
+    keys = [k for k in res if not k.startswith("clean/")]
+    methods = sorted({m for k in keys for m in res[k] if not m.startswith("_")})
+    out = {}
+    for m in methods:
+        kk = [k for k in keys if m in res[k]]
+        cov = np.array([res[k][m]["coverage"] for k in kk])
+        size = np.array([res[k][m]["set_size"] for k in kk])
+        d = {"n_conditions": len(kk), "mean_coverage": float(cov.mean()), "mean_set_size": float(size.mean()),
+             "median_condition_set_size": float(np.median(size)),
+             "min_coverage": float(cov.min()), "frac_cov_ge_0.85": float((cov >= 0.85).mean()),
+             "frac_cov_ge_0.88": float((cov >= 0.88).mean()),
+             "mean_abs_coverage_gap": float(np.abs(cov - (1 - ALPHA)).mean()),
+             "mean_coverage_second_half": float(np.mean([res[k][m]["coverage_second_half"] for k in kk])),
+             "per_severity": {}, "per_corruption": {}}
+        for s in range(1, 6):
+            ks = [k for k in kk if k.endswith(f"/s{s}")]
+            d["per_severity"][s] = {"coverage": float(np.mean([res[k][m]["coverage"] for k in ks])),
+                                    "set_size": float(np.mean([res[k][m]["set_size"] for k in ks]))}
+        for c in TEST_CORRUPTIONS:
+            ks = [k for k in kk if k.startswith(c + "/")]
+            d["per_corruption"][c] = {"coverage": float(np.mean([res[k][m]["coverage"] for k in ks])),
+                                      "set_size": float(np.mean([res[k][m]["set_size"] for k in ks]))}
+        if "clean/s0" in res and m in res["clean/s0"]:
+            d["clean_control"] = res["clean/s0"][m]
+        out[m] = d
+    return out
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["tune", "test"], default="test")
+    ap.add_argument("--mode", choices=["tune", "test"], required=True)
     ap.add_argument("--ckpt", default="ft_seed0")
-    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    ap.add_argument("--tag", default="")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--no-eta", action="store_true")
     args = ap.parse_args()
     t0 = time.time()
+    st = Store(args.ckpt, args.seed)
+    cal = st.calibration()
+    tau_D = lf.split_tau(cal[2], ALPHA)
+    t_atc = lf.atc_threshold(cal[0], cal[1])
+    cov_cal = float((cal[2] >= tau_D).mean())
+    pkl = os.path.join(data.cache_dir(), f"rtc_{args.ckpt}_seed{args.seed}.pkl")
+    tag = f"{args.ckpt}_seed{args.seed}"
+    base = {"tag": "MEASURED", "command": command_line(), "environment": env_info(), "checkpoint": args.ckpt,
+            "seed": args.seed, "alpha": ALPHA, "tau_D": tau_D, "t_atc": t_atc,
+            "calibration": {"split": "val (75 per class of official train, held out from training)",
+                            "n": int(len(cal[1])), "in_sample_coverage": cov_cal}}
     if args.mode == "tune":
-        res = tune(args.ckpt, args.seeds)
-        write_json({"experiment": "bench_val_tuning", "tag": "MEASURED", "command": command_line(),
-                    "environment": env_info(), "checkpoint": args.ckpt, "seeds": args.seeds, "alpha": ALPHA,
-                    **res, "runtime_s": time.time() - t0}, f"results/food101c/bench_val_tuning{args.tag}.json")
+        models, summ = {}, {}
+        kinds = ["src"] + ([] if args.no_eta else ["eta"])
+        for kind in kinds:
+            models[kind], summ[kind] = tune_rtc(st, kind, tau_D, t_atc)
+        chosen, rows = tune_feedback(st, tau_D, cal[2])
+        with open(pkl, "wb") as f:
+            pickle.dump({"rtc": models, "feedback": chosen}, f)
+        write_json({"experiment": "bench_tune", **base, "rtc": summ, "feedback_chosen": chosen,
+                    "feedback_grid": rows, "protocol": __doc__, "runtime_s": time.time() - t0},
+                   f"results/food101c/bench_tune_{tag}.json")
         return
-    with open(os.path.join(REPO, f"results/food101c/bench_val_tuning{args.tag}.json")) as f:
-        hp = json.load(f)["chosen"]
-    L, y, conds = load_split(args.ckpt, "test")
-    eta_dir = os.path.join(data.cache_dir(), f"eta_{args.ckpt}")
-    methods = ["static", "qtrack", "aci", "dtaci", "ecp1", "ecp2", "pmc", "oracle",
-               "eta_static", "eacp1", "eacp2", "pmc_eta"]
-    per_seed = {}
-    for s in args.seeds:
-        t1 = time.time()
-        per_seed[s], info = run_seed(L, y, conds, "test", s, hp, eta_dir=eta_dir, methods=methods)
-        print(f"[test] seed {s} done ({time.time()-t1:.0f}s)", flush=True)
-    summ = summarize(per_seed, conds)
-    for m, r in summ.items():
-        print(f"{m:12s} n={r['n_conditions']:3d} cov {r['shift_coverage']['mean']:.4f}+-{r['shift_coverage']['std']:.4f} "
-              f"size {r['shift_set_size']['mean']:.2f} gap {r['mean_abs_coverage_gap']['mean']:.4f} "
-              f"s5cov {r['per_severity'][5]['shift_coverage']:.3f} s5size {r['per_severity'][5]['shift_set_size']:.2f}", flush=True)
-    write_json({"experiment": "bench_test", "tag": "MEASURED", "command": command_line(), "environment": env_info(),
-                "checkpoint": args.ckpt, "seeds": args.seeds, "alpha": ALPHA, "hyperparameters": hp,
-                "protocol": __doc__, "stream": {"n_clean": N_CLEAN, "batch": BATCH, "recovery_window": RECOVERY_WINDOW},
-                "summary": summ, "per_seed": {str(k): v for k, v in per_seed.items()},
-                "runtime_s": time.time() - t0}, f"results/food101c/bench_test{args.tag}.json")
+    with open(pkl, "rb") as f:
+        tuned = pickle.load(f)
+    res = run_test(st, tau_D, t_atc, cal, tuned["rtc"], tuned["feedback"])
+    summ = summarize(res)
+    for m, d in sorted(summ.items(), key=lambda kv: kv[0]):
+        print(f"{m:12s} cov {d['mean_coverage']:.4f} size {d['mean_set_size']:.2f} min {d['min_coverage']:.3f} "
+              f"s5 cov {d['per_severity'][5]['coverage']:.3f} s5 size {d['per_severity'][5]['set_size']:.2f}", flush=True)
+    write_json({"experiment": "bench_test", **base, "rtc_settings": {k: {"window": v.window, "rho": v.rho}
+                                                                       for k, v in tuned["rtc"].items()},
+                "feedback_settings": tuned["feedback"], "protocol": __doc__, "summary": summ,
+                "per_condition": res, "runtime_s": time.time() - t0},
+               f"results/food101c/bench_test_{tag}.json")
 
 
 if __name__ == "__main__":

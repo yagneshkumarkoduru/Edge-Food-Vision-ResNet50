@@ -87,11 +87,12 @@ def _chunk_job(args):
     return start
 
 
-def build_cache(split_name, workers=6, size=None):
+def build_cache(split_name, workers=None, size=None):
     """val/test: 224 eval crops. train_full: 256x256 center crops (training draws
     random-resized crops from these on the GPU; the central 224 equals the eval crop)."""
     if size is None:
         size = 256 if split_name == "train_full" else 224
+    workers = workers or os.cpu_count()
     files, labels = splits()[split_name]
     path = os.path.join(cache_dir(), f"{split_name}_{size}_u8.npy")
     lab_path = os.path.join(cache_dir(), f"{split_name}_labels.npy")

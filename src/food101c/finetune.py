@@ -208,7 +208,7 @@ def main():
                        "results/food101c/goal2_finetune_pilot.json")
             return
         for s in args.seeds:
-            run = train(s, args.lr, args.epochs, device, eval_test=True)
+            run = train(s, args.lr, args.epochs, device, eval_test=True, max_steps=args.max_steps)
             write_json({"experiment": f"goal2b_finetune_seed{s}", "tag": "MEASURED", "command": command_line(),
                         "environment": env_info(), "run": run},
                        f"results/food101c/goal2_finetune_seed{s}.json")

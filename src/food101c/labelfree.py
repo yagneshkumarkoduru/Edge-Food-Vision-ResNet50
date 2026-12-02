@@ -1,0 +1,250 @@
+"""
+Label-free prediction-set methods for a stream of unlabeled batches (NumPy only).
+
+Convention: THR / LAC sets C(x) = {y : p_y(x) >= tau}; a method outputs one
+threshold tau per stream sample (tau may differ per batch or per sample). The
+clean split-conformal threshold tau_D is the floor((n+1) alpha)-th smallest
+true-class probability of the labeled clean calibration set.
+
+Baselines (implemented from the papers and, for ECP / EACP, the official code):
+  * ECP / EACP (Kasa, Zhang, Yang, Taylor, UAI 2025, arXiv 2406.01416v2):
+        C(x) = {y : p_y(x) * max(1, u_b)^k >= tau_D},
+    u_b = (1 - alpha) quantile of the entropies (nats) of the current batch
+    (official code: utils.update_beta_batch), k = 1 (ECP1) or k = 2 (ECP2).
+    EACP = the same rule on ETA-adapted logits. The official code omits the
+    max(1, .) of the paper; `ecp_tau(..., paper_max=False)` reproduces the code.
+  * WCP, weighted split conformal under covariate shift (Tibshirani, Barber,
+    Candes, Lei, NeurIPS 2019) with the likelihood ratio estimated label-free by
+    a logistic domain classifier (calibration vs the recent unlabeled stream
+    window) on class-agnostic output features.
+
+This work:
+  * RTC, regressed-threshold conformal: tau_b = min(tau_D, sigmoid(phi_b . beta)),
+    phi_b a vector of label-free statistics of the model outputs on a sliding
+    window ending at the current batch, beta a linear quantile regression (level
+    rho) of the oracle logit-threshold on phi, fitted on labeled clean data under
+    TRAINING-ONLY synthetic shift families (never the test corruptions). rho and
+    the window are chosen by leave-one-shift-family-out validation.
+"""
+
+import numpy as np
+
+EPS = 1e-6
+
+
+def softmax(z, axis=-1):
+    z = np.asarray(z, dtype=np.float64)
+    z = z - z.max(axis=axis, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=axis, keepdims=True)
+
+
+def entropy(p, axis=-1):
+    return -(p * np.log(np.clip(p, 1e-12, 1.0))).sum(axis=axis)
+
+
+def logit(p):
+    p = np.clip(p, EPS, 1 - EPS)
+    return np.log(p) - np.log1p(-p)
+
+
+def sigmoid(z):
+    return 1.0 / (1.0 + np.exp(-z))
+
+
+def split_tau(p_true_cal, alpha):
+    """Largest tau with P_cal(p_true >= tau) guarantee: the floor((n+1) alpha)-th smallest p_true."""
+    s = np.sort(np.asarray(p_true_cal, dtype=np.float64))
+    k = int(np.floor((len(s) + 1) * alpha))
+    return 0.0 if k < 1 else float(s[k - 1])
+
+
+def eval_sets(P, labels, tau):
+    """Coverage indicator and set size per sample for thresholds tau (scalar or [T])."""
+    tau = np.broadcast_to(np.asarray(tau, dtype=np.float64), (P.shape[0],))
+    cov = P[np.arange(len(labels)), labels] >= tau
+    size = (P >= tau[:, None]).sum(1)
+    return cov, size
+
+
+# ----------------------------------------------------------------------------
+# ECP / EACP
+# ----------------------------------------------------------------------------
+
+def ecp_tau(P, tau_D, alpha, batch, order, paper_max=True):
+    T = P.shape[0]
+    H = entropy(P)
+    tau = np.empty(T)
+    for b0 in range(0, T, batch):
+        u = float(np.quantile(H[b0:b0 + batch], 1 - alpha))
+        if paper_max:
+            u = max(1.0, u)
+        tau[b0:b0 + batch] = tau_D / (u ** order)
+    return tau
+
+
+# ----------------------------------------------------------------------------
+# WCP with a label-free logistic domain classifier
+# ----------------------------------------------------------------------------
+
+def output_features(P, k=10):
+    """Class-agnostic features of a softmax vector: top-k log-probs, entropy."""
+    top = -np.sort(-P, axis=1)[:, :k]
+    return np.concatenate([np.log(np.clip(top, 1e-12, 1)), entropy(P)[:, None]], 1)
+
+
+def fit_logistic(X, y, l2=1e-2, iters=30):
+    """Newton's method for L2-regularized logistic regression (intercept unpenalized)."""
+    Xb = np.concatenate([np.ones((len(X), 1)), X], 1)
+    w = np.zeros(Xb.shape[1])
+    R = l2 * np.eye(Xb.shape[1])
+    R[0, 0] = 0.0
+    for _ in range(iters):
+        p = sigmoid(Xb @ w)
+        g = Xb.T @ (p - y) / len(y) + R @ w
+        Hs = (Xb * (p * (1 - p))[:, None]).T @ Xb / len(y) + R + 1e-9 * np.eye(len(w))
+        step = np.linalg.solve(Hs, g)
+        w -= step
+        if np.abs(step).max() < 1e-8:
+            break
+    return w
+
+
+def wcp_tau(P, P_cal, p_true_cal, alpha, batch, window=1024, refit_every=4, n_cal_fit=2048, seed=0):
+    """Per-sample WCP threshold. Weighted quantile of calibration scores s_i = 1 - p_true_i
+    with weights r(x_i) and a point mass r(x) at +inf (Tibshirani et al. 2019, Cor. 1);
+    r = odds of the domain classifier times n_cal / n_test."""
+    rng = np.random.default_rng(seed)
+    T = P.shape[0]
+    Fc = output_features(P_cal)
+    Fs = output_features(P)
+    mu, sd = Fc.mean(0), Fc.std(0) + 1e-6
+    Fc = (Fc - mu) / sd
+    Fs = (Fs - mu) / sd
+    order = np.argsort(1.0 - p_true_cal)
+    s_sorted = (1.0 - p_true_cal)[order]
+    Fc_sorted = Fc[order]
+    tau = np.empty(T)
+    w = None
+    for bi, b0 in enumerate(range(0, T, batch)):
+        b1 = min(b0 + batch, T)
+        if w is None or bi % refit_every == 0:
+            w0 = max(0, b1 - window)
+            Xt = Fs[w0:b1]
+            ci = rng.choice(len(Fc), size=min(n_cal_fit, len(Fc)), replace=False)
+            X = np.concatenate([Fc[ci], Xt])
+            yy = np.concatenate([np.zeros(len(ci)), np.ones(len(Xt))])
+            w = fit_logistic(X, yy)
+            prior = len(ci) / len(Xt)
+            lr_cal = np.exp(np.clip(w[0] + Fc_sorted @ w[1:], -30, 30)) * prior
+            cum = np.cumsum(lr_cal)
+            W_cal = cum[-1]
+        r_test = np.exp(np.clip(w[0] + Fs[b0:b1] @ w[1:], -30, 30)) * prior
+        need = (1 - alpha) * (W_cal + r_test)
+        k = np.searchsorted(cum, need, side="left")
+        q = np.where(k >= len(s_sorted), np.inf, s_sorted[np.clip(k, 0, len(s_sorted) - 1)])
+        tau[b0:b1] = 1.0 - q            # q = inf -> tau = -inf -> every class
+    return tau
+
+
+# ----------------------------------------------------------------------------
+# RTC (this work)
+# ----------------------------------------------------------------------------
+
+FEATURE_NAMES = ["logit_mean_maxprob", "mean_norm_entropy", "q90_norm_entropy", "atc_accuracy",
+                 "logit_mass_threshold", "logit_q10_maxprob"]
+
+
+def atc_threshold(P_cal, labels_cal):
+    """ATC (Garg et al., ICLR 2022), negative-entropy score: threshold t with
+    P_cal(-H > t) = calibration accuracy."""
+    s = -entropy(P_cal)
+    acc = (P_cal.argmax(1) == labels_cal).mean()
+    return float(np.quantile(s, 1.0 - acc))
+
+
+def mass_threshold(top, level):
+    """Smallest tau with mean_x sum_{y : p_y(x) >= tau} p_y(x) >= level (top-k probs per row)."""
+    flat = np.sort(top.ravel())[::-1]
+    cum = np.cumsum(flat) / top.shape[0]
+    j = min(int(np.searchsorted(cum, level, side="left")), len(flat) - 1)
+    return float(flat[j])
+
+
+def window_features(P, batch, window, t_atc, alpha, topk=20):
+    """phi_b for every batch b: statistics of the last `window` samples ending at batch b."""
+    T, K = P.shape
+    H = entropy(P)
+    Hn = H / np.log(K)
+    m = P.max(1)
+    top = -np.sort(-P, axis=1)[:, :topk]
+    nb = (T + batch - 1) // batch
+    F = np.empty((nb, len(FEATURE_NAMES)))
+    for b in range(nb):
+        b1 = min((b + 1) * batch, T)
+        sl = slice(max(0, b1 - window), b1)
+        F[b] = [logit(m[sl].mean()), Hn[sl].mean(), np.quantile(Hn[sl], 0.9), (-H[sl] > t_atc).mean(),
+                logit(mass_threshold(top[sl], 1 - alpha)), logit(np.quantile(m[sl], 0.1))]
+    return F
+
+
+def _pinball_fit(X, y, wts, rho, l2=1e-3, iters=4000, lr=0.02, delta=0.02, seed=0):
+    """Linear quantile regression (smoothed pinball, Adam). X standardized, intercept first column."""
+    rng = np.random.default_rng(seed)
+    beta = np.zeros(X.shape[1])
+    beta[0] = np.average(y, weights=wts)
+    m = np.zeros_like(beta)
+    v = np.zeros_like(beta)
+    wn = wts / wts.sum()
+    pen = np.full(X.shape[1], l2)
+    pen[0] = 0.0
+    for t in range(1, iters + 1):
+        r = y - X @ beta
+        # derivative of the Huber-smoothed pinball loss w.r.t. the residual
+        g_r = np.where(r > delta, rho, np.where(r < -delta, rho - 1.0,
+                       np.where(r >= 0, rho * r / delta, (1.0 - rho) * r / delta)))
+        grad = -(X * (wn * g_r)[:, None]).sum(0) + 2 * pen * beta
+        m = 0.9 * m + 0.1 * grad
+        v = 0.999 * v + 0.001 * grad ** 2
+        beta -= lr * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+    del rng
+    return beta
+
+
+class RTC:
+    """Regressed-threshold conformal (label-free at test time)."""
+
+    def __init__(self, tau_D, t_atc, alpha, window, rho, batch=64):
+        self.tau_D, self.t_atc, self.alpha = tau_D, t_atc, alpha
+        self.window, self.rho, self.batch = window, rho, batch
+        self.mu = self.sd = self.beta = None
+
+    def features(self, P):
+        return window_features(P, self.batch, self.window, self.t_atc, self.alpha)
+
+    def fit(self, feats, targets, weights):
+        """feats [N, d] rows, targets [N] = logit of the oracle threshold, weights [N]."""
+        self.mu = feats.mean(0)
+        self.sd = feats.std(0) + 1e-6
+        X = np.concatenate([np.ones((len(feats), 1)), (feats - self.mu) / self.sd], 1)
+        self.beta = _pinball_fit(X, targets, weights, self.rho)
+        return self
+
+    def batch_tau(self, F):
+        X = np.concatenate([np.ones((len(F), 1)), (F - self.mu) / self.sd], 1)
+        return np.minimum(self.tau_D, sigmoid(X @ self.beta))
+
+    def tau(self, P, F=None):
+        F = self.features(P) if F is None else F
+        tb = self.batch_tau(F)
+        return np.repeat(tb, self.batch)[:P.shape[0]]
+
+
+def training_rows(F, n_clean, batch, window, p_true_shift, alpha):
+    """Rows of one training stream: windows that lie entirely inside the shifted part,
+    labeled with the oracle threshold of that condition (alpha-quantile of p_true)."""
+    nb = F.shape[0]
+    b_end = np.minimum((np.arange(nb) + 1) * batch, n_clean + len(p_true_shift))
+    ok = b_end - window >= n_clean
+    target = logit(np.quantile(p_true_shift, alpha))
+    return F[ok], np.full(ok.sum(), target)
