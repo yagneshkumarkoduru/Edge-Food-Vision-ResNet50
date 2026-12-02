@@ -1,0 +1,40 @@
+{
+ "experiment": "goal2b_finetune_seed0",
+ "tag": "MEASURED",
+ "command": "python src/food101c/finetune.py --seeds 0 --lr 0.01 --epochs 1 --max-steps 300",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "torch": "2.12.1+cu130",
+  "torchvision": "0.27.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "date_utc": "2026-12-02T05:57:21+00:00",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive food-101.tar.gz from data.vision.ee.ethz.ch, Content-Length 4996278331, Last-Modified 2014-07-09"
+ },
+ "run": {
+  "seed": 0,
+  "lr": 0.01,
+  "epochs": 1,
+  "wd": 5e-05,
+  "batch": 64,
+  "weights": "V2",
+  "history": [
+   {
+    "epoch": 1,
+    "train_loss": 4.538119468688965,
+    "val_top1": 0.2,
+    "elapsed_s": 81.43018651008606
+   }
+  ],
+  "val_top1": 0.2,
+  "train_time_s": 81.4302396774292,
+  "train_images": 68175,
+  "test_top1": 0.21057425742574257
+ }
+}
