@@ -409,3 +409,42 @@ class SACCP:
             mu_t = m[max(0, b1 - self.window):b1].mean()
             out[b0:b1] = self.taus[int(np.argmin(np.abs(self.mu - mu_t)))]
         return out
+
+
+class ECPK:
+    """ECP / EACP with the exponent k tuned on the training-only shifts (same tuning
+    budget as RTC), for a matched-tuning comparison. k = 2 is the paper's ECP2."""
+
+    def __init__(self, tau_D, alpha, k, batch=64):
+        self.tau_D, self.alpha, self.k, self.batch = tau_D, alpha, k, batch
+
+    def tau(self, P):
+        return ecp_tau(P, self.tau_D, self.alpha, self.batch, self.k)
+
+
+DELTAS = np.round(np.arange(-3.0, 3.01, 0.1), 2)
+
+
+def shift_curve(P, labels, tau, n_clean):
+    """Coverage and mean set size on the shifted part for tau' = sigmoid(logit(tau) + delta),
+    delta in DELTAS (a one-parameter family through each method's own thresholds)."""
+    tau = np.broadcast_to(np.asarray(tau, dtype=np.float64), (P.shape[0],))[n_clean:]
+    Ps, ys = P[n_clean:], labels[n_clean:]
+    pt = Ps[np.arange(len(ys)), ys]
+    fin = tau > 0
+    out = []
+    for d in DELTAS:
+        t = np.where(fin, sigmoid(logit(np.clip(tau, EPS, 1 - EPS)) + d), tau)
+        out.append(((pt >= t).mean(), (Ps >= t[:, None]).sum(1).mean()))
+    return np.array(out)
+
+
+def size_at_coverage(curve, target):
+    """Interpolated mean set size at mean coverage `target` from a [len(DELTAS), 2] curve
+    (coverage decreases as delta increases)."""
+    cov, size = curve[:, 0], curve[:, 1]
+    order = np.argsort(cov)
+    cov, size = cov[order], size[order]
+    if target < cov[0] or target > cov[-1]:
+        return None
+    return float(np.interp(target, cov, size))

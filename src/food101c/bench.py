@@ -189,6 +189,26 @@ def tune_rtc(st, kind, tau_D, t_atc, fit="val", rule="A"):
     # ablation and prior-art regression baselines, fitted on exactly the same rows / window
     extras = {"rtc_mse": lf.RTCMSE(tau_D, t_atc, ALPHA, W, rho).fit(F, t, wts)}
     extras["sac_cp"] = lf.SACCP(ALPHA, W).fit([(P[nc:], ys[nc:]) for k, (P, ys, nc) in streams.items()])
+    close = {"speckle_noise", "gaussian_blur"}       # nearest relatives of test noise / defocus blur
+    keep = [k for k in cl if k[0] not in close]
+    extras["rtc_noclose"] = lf.RTC(tau_D, t_atc, ALPHA, W, rho).fit(
+        np.concatenate([rows[(W, k)][0] for k in keep]), np.concatenate([rows[(W, k)][1] for k in keep]),
+        np.concatenate([np.full(len(rows[(W, k)][1]), 1.0 / max(1, len(rows[(W, k)][1]))) for k in keep]))
+    kgrid = []
+    for kk in [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0]:
+        covs, sizes = [], []
+        for k, (P, ys, nc) in streams.items():
+            if k[1] == 0:
+                continue
+            mt = metrics(*lf.eval_sets(P, ys, lf.ecp_tau(P, tau_D, ALPHA, BATCH, kk)), nc)
+            covs.append(mt["coverage"])
+            sizes.append(mt["set_size"])
+        covs = np.array(covs)
+        kgrid.append({"window": None, "rho": kk, "lofo_mean_coverage": float(covs.mean()),
+                      "lofo_frac_cov_ge_0.85": float((covs >= 0.85).mean()), "lofo_min_coverage": float(covs.min()),
+                      "lofo_q10_coverage": float(np.quantile(covs, 0.1)), "lofo_mean_set_size": float(np.mean(sizes))})
+    kpick, _ = select(kgrid, rule)
+    extras["ecp_tuned"] = lf.ECPK(tau_D, ALPHA, kpick["rho"])
     conf_src = float(st.calibration(fit)[0].max(1).mean())
     for bk in ["chr-", "dcr"]:
         b = lf.RegressedThresholdBaseline(bk, tau_D, conf_src, W)
@@ -278,8 +298,11 @@ def run_test(st, tau_D, t_atc, cal, rtc_models, fb, extras=None):
         o = np.full(len(ys), tau_D)
         o[nc:] = np.quantile(pt[nc:], ALPHA)
         taus["oracle"] = o
+        curves = {}
         for m, tau in taus.items():
             r[m] = metrics(*lf.eval_sets(P, ys, tau), nc)
+            if m not in ("ctta_legacy",):
+                curves[m] = lf.shift_curve(P, ys, tau, nc).tolist()
         r["_top1_shift"] = float((P[nc:].argmax(1) == ys[nc:]).mean())
         if os.path.exists(eta_path(st.ckpt, "test", st.seed, k[0], k[1])):
             Pe, ye, nce = st.stream("test", k[0], k[1], "eta")
@@ -301,7 +324,9 @@ def run_test(st, tau_D, t_atc, cal, rtc_models, fb, extras=None):
             for m, tau in taus_e.items():
                 if tau is not None:
                     r[m] = metrics(*lf.eval_sets(Pe, ye, tau), nce)
+                    curves[m] = lf.shift_curve(Pe, ye, tau, nce).tolist()
             r["_top1_shift_eta"] = float((Pe[nce:].argmax(1) == ye[nce:]).mean())
+        r["_curve"] = curves
         res[key] = r
         print(f"[test] {key} ({time.time()-t1:.0f}s) " + " ".join(
             f"{m}={v['coverage']:.3f}/{v['set_size']:.1f}" for m, v in r.items() if not m.startswith("_")), flush=True)
@@ -333,6 +358,13 @@ def summarize(res):
                                       "set_size": float(np.mean([res[k][m]["set_size"] for k in ks]))}
         if "clean/s0" in res and m in res["clean/s0"]:
             d["clean_control"] = res["clean/s0"][m]
+        cks = [k for k in kk if m in res[k].get("_curve", {})]
+        if cks:
+            curve = np.mean([np.array(res[k]["_curve"][m]) for k in cks], axis=0)
+            d["oracle_matched"] = {"note": "operating point set with test labels: one logit shift delta per method "
+                                           "for all conditions; efficiency comparison only, not deployable",
+                                   "mean_curve": curve.tolist(), "deltas": lf.DELTAS.tolist(),
+                                   **{f"set_size_at_{c}": lf.size_at_coverage(curve, c) for c in (0.90, 0.93, 0.95)}}
         out[m] = d
     return out
 
@@ -377,6 +409,8 @@ def main():
         tuned = pickle.load(f)
     res = run_test(st, tau_D, t_atc, cal, tuned["rtc"], tuned["feedback"], tuned.get("extras", {}))
     summ = summarize(res)
+    for v in res.values():
+        v.pop("_curve", None)          # per-condition curves are summarized, not stored
     for m, d in sorted(summ.items(), key=lambda kv: kv[0]):
         print(f"{m:12s} cov {d['mean_coverage']:.4f} size {d['mean_set_size']:.2f} min {d['min_coverage']:.3f} "
               f"s5 cov {d['per_severity'][5]['coverage']:.3f} s5 size {d['per_severity'][5]['set_size']:.2f}", flush=True)

@@ -1,3 +1,5 @@
+> **Withdrawn content (2026-12-02):** this draft predates the measurements. Its C-TTA "coverage restored" figures came from a sign bug and are withdrawn; the C-TTA update is published ACI-style quantile tracking, not a contribution of this project. Measured results and the current method status are in EVIDENCE.md (sections 7 to 9).
+
 # Implementation Versions & Architectural Specifications
 
 **Edge-Food-Vision-ResNet50: Trustworthy Edge AI & Risk Control**
@@ -13,7 +15,7 @@
 | **Implementation Language** | Python / ONNX Runtime | Python / NumPy / SciPy | PyTorch / Streaming Quantile Engine |
 | **Compression Ratio** | 4.0x (Symmetric INT8) | **8.0x (Pruned-Aware INT8)** | 8.0x INT8 + Dynamic Exit |
 | **FLOP Compute Reduction**| 0% (Full backbone) | 50% (Channel pruned) | **49.8% additional reduction** |
-| **Safety Assurance** | Softmax heuristic | **Finite-sample 95% coverage** | **Online Martingale 94.5% under drift** |
+| **Safety Assurance** | Softmax heuristic | **Finite-sample 95% coverage** | **Online Martingale [withdrawn] under drift** |
 | **Latency Speedup** | 3.19x vs FP32 (MODEL) | 4.71x vs FP32 (MODEL) | **Up to 7.2x on canonical inputs (MODEL)** |
 | **Memory Footprint** | 24.5 MB | **12.2 MB** | 12.8 MB (with early probes) |
 

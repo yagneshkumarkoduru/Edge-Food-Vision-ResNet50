@@ -1,79 +1,55 @@
-# Edge Food Vision: Online Conformal Test-Time Adaptation, Dynamic Early Exits & Pruning-Aware Quantization
+# Edge Food Vision: label-free conformal prediction under corruption, and INT8 deployment
 
-**Research Project | Safe Edge AI, Statistical Risk Control & Efficient Embedded Computer Vision**
+**Research project | prediction sets that keep their coverage on an edge vision model when images degrade**
 
 [![CI](https://github.com/yagneshkumarkoduru/Edge-Food-Vision-ResNet50/actions/workflows/ci.yml/badge.svg)](https://github.com/yagneshkumarkoduru/Edge-Food-Vision-ResNet50/actions)
 [![Python Version](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![Conformal](https://img.shields.io/badge/risk%20control-Split--Conformal%20%7C%20C--TTA%20(validated)-brightgreen.svg)](docs/paper/RESEARCH_PAPER.md)
-[![Paper](https://img.shields.io/badge/paper-IEEE%20TNNLS%20Draft-purple.svg)](docs/paper/RESEARCH_PAPER.md)
-[![Compression](https://img.shields.io/badge/compression-PAQ%20INT8%20(87.5%25%20cut)-orange.svg)](docs/CONFORMAL_RISK_AND_MARTINGALE_PROOFS.md)
-[![Hardware](https://img.shields.io/badge/hardware-ONNX%20%7C%20Edge%20CPU%2FNPU-red.svg)](docs/IMPLEMENTATION_VERSIONS.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> 📄 **Research Paper Manuscript:** Read the full research manuscript draft (target venue: IEEE Transactions on Neural Networks and Learning Systems): [**`docs/paper/RESEARCH_PAPER.md`**](docs/paper/RESEARCH_PAPER.md) | [LaTeX Source](docs/paper/Edge_Vision_Conformal_Risk_TNNLS.tex) with Theorem 1 (*Finite-Sample Conformal Validity*) and Theorem 2 (*Martingale Asymptotic Coverage*).  
-> 📐 **Mathematical Derivations & Statistical Proofs:** Complete Azuma-Hoeffding bounds, pinball loss updates, and Hessian-pruned quantization theory: [**`docs/CONFORMAL_RISK_AND_MARTINGALE_PROOFS.md`**](docs/CONFORMAL_RISK_AND_MARTINGALE_PROOFS.md).  
-> ⚙️ **Three Implementation Tiers:** Full architecture comparison and edge pipeline for V1, V2, and V3: [**`docs/IMPLEMENTATION_VERSIONS.md`**](docs/IMPLEMENTATION_VERSIONS.md).
+Every number in this README comes from an executed run; the provenance register
+(MEASURED / SIMULATION / MODEL) is [`EVIDENCE.md`](EVIDENCE.md). Older drafts in
+`docs/` (the TNNLS manuscript, the martingale-proof notes, the PAQ figures) predate
+the measurements and are not evidence; where they disagree with EVIDENCE.md, EVIDENCE.md holds.
+
+## 1. What is here, and what is ours
+
+- **Food-101-C benchmark** (`src/food101c/`): the 15 ImageNet-C corruptions x 5
+  severities re-implemented in-house on Food-101, streams with an abrupt shift,
+  3 seeds, calibration either on a held-out val split (protocol A) or on a clean
+  test pool that no evaluation image is drawn from (protocol B).
+- **Published methods, implemented as baselines (not ours):** split CP, ETA
+  test-time adaptation, ECP / EACP, weighted CP, ACI, DtACI, quantile tracking,
+  QTC and its regression baselines (Yilmaz and Heckel), SAC (Salvador et al.)
+  adapted to conformal.
+- **RTC (ours, incremental):** a label-free threshold from a conservative quantile
+  regression on unlabeled output statistics. The core idea has prior art
+  (Yilmaz and Heckel 2022, Salvador et al. 2021); the increment and its ablations
+  are documented in EVIDENCE.md sections 8.7 and 8.8. RTC has no finite-sample
+  guarantee.
+- **The old C-TTA update was a bug:** `q += gamma (alpha - err)` shrank sets on
+  misses. It is fixed (it is now ACI-style quantile tracking, a published method)
+  and has a regression test. Its earlier "coverage restored" numbers are withdrawn.
+- **Full-model INT8** (FX static post-training quantization): size 95.2 -> 24.3 MB,
+  single-thread CPU latency 109 -> 26.6 ms, top-1 86.60 -> 84.66% (protocol A
+  campaign, EVIDENCE.md 8.5). Conformal coverage under INT8 has been measured
+  before by others; ours is a measurement on this model, not a first.
+
+## 2. Headline (EVIDENCE.md section 8, 3 seeds, 75 corruption conditions)
+
+On identical ETA-adapted logits, RTC+ETA reaches mean coverage 0.931 at mean set
+size 12.99, and EACP2 reaches 0.975 at 21.79. **Because the coverages differ, the
+set sizes are not compared like for like.** The matched-coverage comparison
+(each method moved to the same coverage, and EACP with its exponent tuned on the
+same training shifts as RTC) is in EVIDENCE.md section 9. Until then no
+"smaller sets than EACP" claim is made.
 
 ---
 
-## 1. Executive Summary & Research Scope
+## 1b. Superseded material (kept for the record)
 
-Deploying deep neural network vision models to resource-constrained embedded edge devices (smart appliances, mobile robotics, handheld scanners) requires conquering two fundamental engineering constraints simultaneously:
-1. **Computational & Memory Footprint**: Standard ResNet-50 architectures consume nearly $100\,\text{MB}$ of memory and over $4\,\text{GFLOPs}$ per forward pass, rendering battery-powered execution sluggish and energy-prohibitive.
-2. **Uncertainty & Silent Failure under Domain Shift**: High-confidence mispredictions caused by real-world covariate drift (motion blur, specular optical glare, kitchen steam) undermine user safety and task reliability. Standard heuristic softmax outputs are notoriously overconfident and uncalibrated.
-
-This research project introduces:
-- **Split-Conformal Risk Control**: Constructs prediction sets $\mathcal{C}(X)$ with mathematically provable finite-sample coverage guarantees ($1 - \alpha = 0.95$), regardless of underlying model architecture. Measured on synthetic streams: 100% coverage on clean exchangeable data (target 95%).
-- **Online Conformal Test-Time Adaptation (C-TTA)**: Employs a pinball loss subgradient update bounded by Azuma-Hoeffding martingales. On synthetic streams static coverage collapses to 2% under severe drift while C-TTA restores coverage to 100% on the same stream (validation at `gamma = 0.01`). On real drifted Food-101 features the implemented update does not recover coverage (27.60% vs 45.49% static); see EVIDENCE.md section 7.3. The update rule requires correction before the recovery claim can be cited.
-- **Dynamic Early-Exit Networks**: Entropy-gated shallow classifier branches ($\mathcal{H}(p) \le \tau_{\text{exit}}$); the FLOP-saving figures in the paper are analytic estimates, not profiled measurements.
-- **Pruning-Aware Symmetric INT8 Quantization (PAQ)**: Structured second-order Hessian channel pruning combined with symmetric INT8 quantization; the published size and latency figures are design targets pending hardware profiling.
-
-Every number in this README was audited against executed validation runs; the
-full provenance register (MEASURED / SIMULATION / MODEL) is in
-[**`EVIDENCE.md`**](EVIDENCE.md).
-
----
-
-## 2. Quantitative Experimental Benchmarks
-
-### 2.1 Edge Compression & Hardware Latency Trade-Offs (design targets, not yet profiled)
-
-The PAQ compression table in the manuscript (97.8 MB to 12.2 MB, 4.71x
-speedup) is an analytic estimate from parameter counts. Measured INT8
-classifier-head results now exist from the real Food-101 campaign (section
-2.3): head size 0.79 MB to 0.20 MB (-74.71%), top-1 accuracy 71.32% to
-71.24% (-0.08 pp), CPU latency 37.50 ms to 56.40 ms (0.66x, slower on this
-host). The full-model PAQ figures remain design targets, not measurements.
-
-<p align="center">
-  <img src="docs/fig_pruning_quantization_benchmark.png" alt="PAQ Benchmark" width="85%" />
-</p>
-
-### 2.2 Conformal Coverage under Severe Covariate Drift (measured on synthetic streams)
-
-Validation harness: `src/validate_conformal_engine.py` on a 1000-step
-synthetic softmax stream with a two-phase drift schedule (realized maximum
-drift 0.899), target coverage 95% (`alpha = 0.05`), seed 42:
-
-| Regime | Fixed Split-Conformal | Online C-TTA (gamma = 0.01) |
-| :--- | :---: | :---: |
-| **Clean exchangeable window** | 98.0% | 100.0% |
-| **Severe drift window (final quarter)** | 2.0% (collapsed) | **100.0%** |
-| **Overall post-calibration** | 28.0% | **100.0%** |
-
-Across seeds 0-4 the static severe-window coverage is 0.80 +/- 0.57% while
-C-TTA holds 100.0 +/- 0.0% with mean prediction-set size ~1.3 of 10 classes.
-The qualitative result (static collapse, C-TTA recovery) is stable across
-seeds on the synthetic stream; the C-TTA step size gamma requires
-per-deployment tuning (see EVIDENCE.md section 3.4). On real drifted Food-101
-features the implemented C-TTA update does NOT recover coverage (see section
-2.3): the update direction is wrong for this module's threshold
-parameterization. The synthetic recovery holds only because q_t saturates at
-its ceiling there.
-
-<p align="center">
-  <img src="docs/fig_conformal_tta_dynamic_exit.png" alt="Conformal TTA Verification" width="85%" />
-</p>
+The sections below are from the first measurement campaign (2026-11-14). The
+synthetic-stream C-TTA table that stood here earlier reported recovery that only
+happened because the buggy update saturated at its ceiling. It is withdrawn.
 
 ### 2.3 Measured on real Food-101 (2026-11-14 campaign)
 
@@ -113,10 +89,10 @@ Edge-Food-Vision-ResNet50/
 ├── README.md                                         # Master research documentation
 ├── requirements.txt                                  # Python dependencies
 ├── docs/
-│   ├── CONFORMAL_RISK_AND_MARTINGALE_PROOFS.md       # Finite-sample validity & Azuma-Hoeffding proofs
+│   ├── CONFORMAL_RISK_AND_MARTINGALE_PROOFS.md       # Draft notes (split-CP validity, ACI-style bounds); not evidence
 │   ├── IMPLEMENTATION_VERSIONS.md                    # Architecture guide for V1, V2, and V3
 │   ├── fig_pruning_quantization_benchmark.png        # PAQ compression Pareto frontier
-│   ├── fig_conformal_tta_dynamic_exit.png            # C-TTA streaming coverage restoration
+│   ├── fig_conformal_tta_dynamic_exit.png            # Withdrawn figure (buggy C-TTA, synthetic stream)
 │   └── paper/
 │       ├── RESEARCH_PAPER.md                         # Full IEEE TNNLS format research draft
 │       └── Edge_Vision_Conformal_Risk_TNNLS.tex      # LaTeX manuscript source
@@ -127,7 +103,7 @@ Edge-Food-Vision-ResNet50/
 │   ├── v2_conformal_risk_calibration/                # Split-conformal calibration & PAQ INT8
 │   │   ├── conformal_prediction_engine.py
 │   │   └── pruning_aware_quantization.py
-│   └── v3_dynamic_exit_test_time_adaptation/         # Dynamic Early Exit & Online Martingale C-TTA
+│   └── v3_dynamic_exit_test_time_adaptation/         # Early-exit model; online tracker (sign-fixed quantile tracking)
 │       ├── dynamic_early_exit_resnet50.py
 │       └── online_conformal_tta_tracker.py
 └── src/

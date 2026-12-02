@@ -143,3 +143,12 @@ def test_sac_cp_picks_matching_surrogate():
     assert np.allclose(tau, m.taus[2])
     cov, _ = lf.eval_sets(P, y, tau)
     assert abs(cov.mean() - (1 - ALPHA)) < 0.04
+
+
+def test_shift_curve_monotone_and_matched_size():
+    rng = np.random.default_rng(8)
+    P, y = synth(1500, 2.0, rng)
+    curve = lf.shift_curve(P, y, np.full(len(y), 0.2), 500)
+    assert np.all(np.diff(curve[:, 0]) <= 1e-12)          # larger delta -> higher threshold -> lower coverage
+    s90 = lf.size_at_coverage(curve, 0.90)
+    assert s90 is not None and s90 > 1.0
