@@ -96,7 +96,8 @@ def main():
             else:
                 t1 = time.time()
                 lg = logits_for(model, arr, name, sev, idx, device)
-                np.save(fn, lg)
+                np.save(fn + ".tmp.npy", lg)
+                os.replace(fn + ".tmp.npy", fn)
                 timing[f"{split}/{name}/s{sev}"] = {"secs": time.time() - t1, "images": int(len(idx))}
                 print(f"[logits] {split} {name} s{sev}: {len(idx)} imgs {time.time()-t1:.0f}s", flush=True)
             acc = float((lg[idx].astype(np.float32).argmax(1) == y[idx]).mean())

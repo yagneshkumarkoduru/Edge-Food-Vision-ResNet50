@@ -180,7 +180,9 @@ def train(seed, lr, epochs, device, wd=5e-5, bs=64, weights="V2", eval_test=Fals
         te_arr, te_y = data.build_cache("test")
         ta, te_logits = evaluate(model, te_arr, te_y, device)
         out["test_top1"] = ta
-        torch.save(model.state_dict(), os.path.join(data.cache_dir(), f"ft_seed{seed}.pt"))
+        ck = os.path.join(data.cache_dir(), f"ft_seed{seed}.pt")
+        torch.save(model.state_dict(), ck + ".tmp")
+        os.replace(ck + ".tmp", ck)
         np.save(os.path.join(data.cache_dir(), f"ft_seed{seed}_test_logits.npy"), te_logits.astype(np.float32))
         print(f"[ft] seed {seed} TEST top1 {ta*100:.2f}%", flush=True)
     return out

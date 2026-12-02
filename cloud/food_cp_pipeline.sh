@@ -33,6 +33,13 @@ fi
 stage "decode"
 python -m src.food101c.decode val test train_full
 
+# Resumable on spot: restore stage outputs (checkpoint, logits, ETA logits, fitted RTC) of an
+# earlier interrupted run of this seed, and mirror them to S3 every 5 minutes.
+STATE=$S3P/state/$([ "$PILOT" = 1 ] && echo pilot || echo full)/seed$SEED
+aws s3 sync "$STATE" "$FOOD101_CACHE" --only-show-errors || true
+( while true; do sleep 300; aws s3 sync "$FOOD101_CACHE" "$STATE" --only-show-errors     --exclude "*_u8.npy" --exclude "*.done" --exclude "*.tgz" --exclude "*labels.npy" --exclude "*.tmp*" || true; done ) &
+SYNC_STATE_PID=$!
+
 stage "finetune"
 if [ ! -f "$FOOD101_CACHE/$CK.pt" ] && [ "$PILOT" = 0 ] && aws s3 cp "$S3P/ckpt/$CK.pt" "$FOOD101_CACHE/$CK.pt" --only-show-errors 2>/dev/null; then
   echo "reusing checkpoint $S3P/ckpt/$CK.pt"
@@ -63,6 +70,8 @@ python -m src.food101c.bench --mode test --ckpt "$CK" --seed "$SEED"
 stage "int8"
 [ "$PILOT" = 1 ] && export INT8_NSHIFT=128
 python -m src.food101c.int8 --ckpt "$CK" --seed "$SEED"
+aws s3 sync "$FOOD101_CACHE" "$STATE" --only-show-errors --exclude "*_u8.npy" --exclude "*.done" --exclude "*.tgz" --exclude "*labels.npy" --exclude "*.tmp*" || true
+kill "$SYNC_STATE_PID" 2>/dev/null || true
 stage "done"
 python - <<PY
 import json, os

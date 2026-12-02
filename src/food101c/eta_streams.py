@@ -141,7 +141,8 @@ def main():
                 return data.normalize(x).to(memory_format=torch.channels_last)
 
             lg, n_sel = run_stream(base, imgs_fn, len(idx) // BATCH)
-            np.save(fn, lg)
+            np.save(fn + ".tmp.npy", lg)
+            os.replace(fn + ".tmp.npy", fn)
             acc_shift = float((lg[n_clean:].astype(np.float32).argmax(1) == y[shift]).mean())
             log[f"seed{seed}/{name}/s{sev}"] = {"shift_top1": acc_shift, "selected_samples": n_sel,
                                                 "secs": time.time() - t1}
