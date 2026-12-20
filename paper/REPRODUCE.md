@@ -1,6 +1,6 @@
 # Reproducing the preprint
 
-Branch `research/food-cp` of `Edge-Food-Vision-ResNet50`. Every table and figure in
+Branch `main` of `Edge-Food-Vision-ResNet50`. Every table and figure in
 `paper/main.tex` is generated from committed result files by one script, and those
 files can be regenerated on a CPU from the stored logits, or from the raw Food-101
 archive with a GPU.

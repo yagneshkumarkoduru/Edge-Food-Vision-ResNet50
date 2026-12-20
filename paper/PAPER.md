@@ -186,7 +186,7 @@ A label-free threshold regressor fitted on synthetic shifts reaches the target c
 
 ## Data and code availability
 
-Food-101 is available from its authors (ETH Zurich, archive `food-101.tar.gz`). Code, per-seed result files and the scripts that produce every table and figure are in the repository https://github.com/yagneshkumarkoduru/Edge-Food-Vision-ResNet50 (branch `research/food-cp`). Every table and figure is produced from the result files in `results/food101c/v2_rescore/` by the command
+Food-101 is available from its authors (ETH Zurich, archive `food-101.tar.gz`). Code, per-seed result files and the scripts that produce every table and figure are in the repository https://github.com/yagneshkumarkoduru/Edge-Food-Vision-ResNet50 (branch `main`). Every table and figure is produced from the result files in `results/food101c/v2_rescore/` by the command
 `python -m src.food101c.paper_tables`
 The file `paper/REPRODUCE.md` lists the commands that regenerate those files from the stored logits and from the raw images.
 
