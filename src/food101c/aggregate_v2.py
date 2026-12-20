@@ -39,6 +39,11 @@ def bench_group(d, prefix, sfx):
         dm["per_corruption"] = {c: {"coverage": ms([r["summary"][m]["per_corruption"][c]["coverage"] for r in runs]),
                                     "set_size": ms([r["summary"][m]["per_corruption"][c]["set_size"] for r in runs])}
                                 for c in runs[0]["summary"][m]["per_corruption"]}
+        if all("oracle_matched" in r["summary"][m] for r in runs):
+            dm["oracle_matched"] = {}
+            for c in ("0.9", "0.93", "0.95"):
+                v = [r["summary"][m]["oracle_matched"].get(f"set_size_at_{c}") for r in runs]
+                dm["oracle_matched"][f"set_size_at_{c}"] = ms(v) if all(x is not None for x in v) else {"seeds": v}
         if all("clean_control" in r["summary"][m] for r in runs):
             dm["clean_control"] = {k: ms([r["summary"][m]["clean_control"][k] for r in runs]) for k in ["coverage", "set_size"]}
         out["methods"][m] = dm

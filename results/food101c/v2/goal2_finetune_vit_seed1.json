@@ -1,0 +1,67 @@
+{
+ "experiment": "goal2b_finetune_vit_seed1",
+ "tag": "MEASURED",
+ "command": "python src/food101c/finetune.py --arch vit_b_16 --seeds 1 --lr 0.003 --wd 0 --clip 1 --no-nesterov --epochs 5",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "torch": "2.12.1+cu130",
+  "torchvision": "0.27.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "date_utc": "2026-12-02T15:56:04+00:00",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive food-101.tar.gz from data.vision.ee.ethz.ch, Content-Length 4996278331, Last-Modified 2014-07-09"
+ },
+ "run": {
+  "arch": "vit_b_16",
+  "clip": 1.0,
+  "nesterov": false,
+  "seed": 1,
+  "lr": 0.003,
+  "epochs": 5,
+  "wd": 0.0,
+  "batch": 64,
+  "weights": "V2",
+  "history": [
+   {
+    "epoch": 1,
+    "train_loss": 3.8852052299069686,
+    "val_top1": 0.5111551155115511,
+    "elapsed_s": 575.1302425861359
+   },
+   {
+    "epoch": 2,
+    "train_loss": 2.3394739964758284,
+    "val_top1": 0.6613861386138614,
+    "elapsed_s": 1143.8996648788452
+   },
+   {
+    "epoch": 3,
+    "train_loss": 1.9790192690253818,
+    "val_top1": 0.7061386138613861,
+    "elapsed_s": 1712.8276884555817
+   },
+   {
+    "epoch": 4,
+    "train_loss": 1.855361577714553,
+    "val_top1": 0.7206600660066007,
+    "elapsed_s": 2282.0698046684265
+   },
+   {
+    "epoch": 5,
+    "train_loss": 1.8112069013532899,
+    "val_top1": 0.7211881188118812,
+    "elapsed_s": 2851.4544501304626
+   }
+  ],
+  "val_top1": 0.7211881188118812,
+  "train_time_s": 2851.45521736145,
+  "train_images": 68175,
+  "test_top1": 0.7682376237623763
+ }
+}

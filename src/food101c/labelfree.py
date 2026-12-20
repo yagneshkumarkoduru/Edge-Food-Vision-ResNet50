@@ -14,7 +14,7 @@ Baselines (implemented from the papers and, for ECP / EACP, the official code):
     EACP = the same rule on ETA-adapted logits. The official code omits the
     max(1, .) of the paper; `ecp_tau(..., paper_max=False)` reproduces the code.
   * WCP, weighted split conformal under covariate shift (Tibshirani, Barber,
-    Candes, Lei, NeurIPS 2019) with the likelihood ratio estimated label-free by
+    Candes, Ramdas, NeurIPS 2019) with the likelihood ratio estimated label-free by
     a logistic domain classifier (calibration vs the recent unlabeled stream
     window) on class-agnostic output features.
 

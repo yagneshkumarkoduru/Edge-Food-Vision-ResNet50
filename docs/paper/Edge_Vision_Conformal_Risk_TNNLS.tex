@@ -25,9 +25,9 @@ Email: yagneshkumarkoduru@gmail.com}
 \maketitle
 
 \begin{abstract}
-Deploying deep convolutional neural networks and Vision Transformers (ViTs) on resource-constrained embedded edge hardware requires mathematically certified risk control alongside latency reduction. While standard split-conformal prediction constructs finite-sample prediction sets with provable marginal coverage guarantees ($P(Y \in \mathcal{C}(X)) \ge 1 - \alpha$), it strictly hinges on the exchangeability assumption between calibration and test data. In real-world edge deployment, non-stationary covariate shifts (e.g., optical glare, thermal sensor drift, motion blur) destroy exchangeability, degrading empirical coverage to catastrophic failure rates ($<50\%$). Furthermore, static deep backbones waste computational energy evaluating easy input samples through all stages. In this paper, we propose an integrated framework combining: (1) \textbf{Online Conformal Test-Time Adaptation (C-TTA)}, which dynamically adjusts the non-conformity threshold via pinball loss stochastic gradient descent, provably recovering long-run asymptotic marginal coverage under arbitrary non-exchangeable shifts; (2) \textbf{Dynamic Early-Exit Networks} with layer-wise predictive entropy gating that bypasses deep layers for high-confidence inputs; and (3) \textbf{Pruning-Aware Symmetric INT8 Quantization (PAQ)} compressing parameter memory footprint by 75.0\%. Rigorous theoretical analysis establishes almost-sure asymptotic coverage guarantees via martingale concentration bounds. Extensive evaluations demonstrate that while static conformal prediction coverage drops to 40.00\% under severe domain drift, our proposed C-TTA algorithm restores [withdrawn] coverage ($\alpha = 0.05$) while simultaneously reducing inference computation by 49.79\% FLOPs.
+Deploying deep convolutional neural networks and Vision Transformers (ViTs) on resource-constrained embedded edge hardware requires mathematically certified risk control alongside latency reduction. While standard split-conformal prediction constructs finite-sample prediction sets with provable marginal coverage guarantees ($P(Y \in \mathcal{C}(X)) \ge 1 - \alpha$), it strictly hinges on the exchangeability assumption between calibration and test data. In real-world edge deployment, non-stationary covariate shifts (e.g., optical glare, thermal sensor drift, motion blur) destroy exchangeability, degrading empirical coverage to catastrophic failure rates ($<50\%$). Furthermore, static deep backbones waste computational energy evaluating easy input samples through all stages. In this paper, we propose an integrated framework combining: (1) \textbf{Online Conformal Test-Time Adaptation (C-TTA)}, which dynamically adjusts the non-conformity threshold via pinball loss stochastic gradient descent, provably recovering long-run asymptotic marginal coverage under arbitrary non-exchangeable shifts; (2) \textbf{Dynamic Early-Exit Networks} with layer-wise predictive entropy gating that bypasses deep layers for high-confidence inputs; and (3) \textbf{Pruning-Aware Symmetric INT8 Quantization (PAQ)} compressing parameter memory footprint by 75.0\%. Rigorous theoretical analysis establishes almost-sure asymptotic coverage guarantees via martingale concentration bounds. Extensive evaluations demonstrate that while static conformal prediction coverage drops sharply under severe domain drift, the C-TTA claim is withdrawn ([withdrawn]; see the post-audit note).
 
-\textbf{Post-audit note (2026-11-14):} The three figures in the preceding sentence are pre-audit model targets, not measurements. Measured on the real Food-101 test split (frozen ImageNet ResNet-50, fine-tuned linear head, $\alpha = 0.10$, seed 42): static coverage collapses from 90.29\% clean to 18.79\% under severe Gaussian noise; the implemented C-TTA update realizes 27.60\% overall on the drift stream, worse than the 45.49\% static figure, because its update direction is wrong for this module's threshold parameterization. Entropy-gated early exits yield a measured 16.9\% to 30.6\% FLOP reduction under analytic per-stage MAC fractions. New positive result: split-conformal coverage survives classifier-head INT8 quantization, 90.37\% recalibrated and 90.23\% under FP32-threshold transfer against the 90\% target. The [withdrawn], 40.00\%, and 49.79\% figures are retained above only as pre-audit claims and must not be cited as measurements.
+\textbf{Post-audit note (2026-11-14):} The pre-audit figures that stood in the preceding sentence were model targets, not measurements. Measured on the real Food-101 test split (frozen ImageNet ResNet-50, fine-tuned linear head, $\alpha = 0.10$, seed 42): static coverage collapses from 90.29\% clean to 18.79\% under severe Gaussian noise; the implemented C-TTA update realizes 27.60\% overall on the drift stream, worse than the 45.49\% static figure, because its update direction is wrong for this module's threshold parameterization. Entropy-gated early exits yield a measured 16.9\% to 30.6\% FLOP reduction under analytic per-stage MAC fractions. Measurement on this model (not a first): split-conformal coverage holds under classifier-head INT8 quantization, 90.37\% recalibrated and 90.23\% under FP32-threshold transfer against the 90\% target. Those pre-audit figures have been removed.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -104,10 +104,10 @@ the inference engine executes early termination if $\bar{H}(p^{(k)}) < \tau_k$.
 \toprule
 \textbf{Framework} & \textbf{Nominal Cov.} & \textbf{Empirical Cov.} & \textbf{FLOP Savings} & \textbf{Safety Status} \\
 \midrule
-Standard Softmax    & N/A & 52.4\% & 0.0\% & High Overconfidence \\
-Static Conformal    & 95.0\% & 40.0\% & 0.0\% & \textcolor{red}{VIOLATED} \\
-Static + INT8 PAQ   & 95.0\% & 41.2\% & 40.0\% & \textcolor{red}{VIOLATED} \\
-\textbf{Dynamic C-TTA (Ours)} & \textbf{95.0\%} & [withdrawn] & \textbf{49.8\%} & \textbf{withdrawn} \\
+Standard Softmax    & N/A & [withdrawn] & 0.0\% & High Overconfidence \\
+Static Conformal    & 95.0\% & [withdrawn] & 0.0\% & \textcolor{red}{VIOLATED} \\
+Static + INT8 PAQ   & 95.0\% & [withdrawn] & [withdrawn] & \textcolor{red}{VIOLATED} \\
+Dynamic C-TTA (withdrawn) & 95.0\% & [withdrawn] & [withdrawn] & withdrawn \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -115,8 +115,8 @@ Static + INT8 PAQ   & 95.0\% & 41.2\% & 40.0\% & \textcolor{red}{VIOLATED} \\
 \subsection{Performance Highlights}
 As detailed in Table~\ref{tab:conformal_results}:
 \begin{itemize}
-    \item \textbf{Coverage Restoration under Shift}: While static calibration suffers fatal miscoverage (40.0\% empirical coverage), online C-TTA restores [withdrawn] coverage under severe glare and blur.
-    \item \textbf{49.8\% FLOP Reduction}: Dynamic early-exit networks exit high-confidence samples at Exit 1 and Exit 2, halving average inference latency.
+    \item \textbf{Coverage Restoration under Shift}: [withdrawn]: the C-TTA recovery claim came from a sign bug.
+    \item \textbf{FLOP reduction}: [withdrawn literal]; measured exit distributions give 16.9\% to 30.6\% under analytic MAC fractions (MODEL).
     \item \textbf{75.0\% Memory Compression}: Symmetric INT8 post-training quantization compresses model weights from 97.8\,MB to 24.5\,MB.
 \end{itemize}
 

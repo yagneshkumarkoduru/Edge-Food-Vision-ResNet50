@@ -1,0 +1,328 @@
+{
+ "experiment": "eta_streams_testcal_ft_seed0",
+ "tag": "MEASURED",
+ "command": "python src/food101c/eta_streams.py --ckpt ft_seed0 --split testcal --seeds 0",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "torch": "2.12.1+cu130",
+  "torchvision": "0.27.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "date_utc": "2026-12-02T11:20:27+00:00",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive food-101.tar.gz from data.vision.ee.ethz.ch, Content-Length 4996278331, Last-Modified 2014-07-09"
+ },
+ "streams": {
+  "seed0/clean/s0": {
+   "shift_top1": 0.849609375,
+   "selected_samples": 199,
+   "secs": 6.2796714305877686
+  },
+  "seed0/speckle_noise/s1": {
+   "shift_top1": 0.728515625,
+   "selected_samples": 181,
+   "secs": 3.4995007514953613
+  },
+  "seed0/speckle_noise/s2": {
+   "shift_top1": 0.64453125,
+   "selected_samples": 171,
+   "secs": 3.4092423915863037
+  },
+  "seed0/speckle_noise/s3": {
+   "shift_top1": 0.458984375,
+   "selected_samples": 149,
+   "secs": 3.08770751953125
+  },
+  "seed0/speckle_noise/s4": {
+   "shift_top1": 0.337890625,
+   "selected_samples": 145,
+   "secs": 2.8438758850097656
+  },
+  "seed0/speckle_noise/s5": {
+   "shift_top1": 0.255859375,
+   "selected_samples": 145,
+   "secs": 2.845196008682251
+  },
+  "seed0/gaussian_blur/s1": {
+   "shift_top1": 0.853515625,
+   "selected_samples": 196,
+   "secs": 3.5011157989501953
+  },
+  "seed0/gaussian_blur/s2": {
+   "shift_top1": 0.755859375,
+   "selected_samples": 186,
+   "secs": 3.4906623363494873
+  },
+  "seed0/gaussian_blur/s3": {
+   "shift_top1": 0.61328125,
+   "selected_samples": 165,
+   "secs": 3.333695411682129
+  },
+  "seed0/gaussian_blur/s4": {
+   "shift_top1": 0.49609375,
+   "selected_samples": 152,
+   "secs": 3.2010347843170166
+  },
+  "seed0/gaussian_blur/s5": {
+   "shift_top1": 0.3125,
+   "selected_samples": 147,
+   "secs": 3.0047452449798584
+  },
+  "seed0/spatter/s1": {
+   "shift_top1": 0.833984375,
+   "selected_samples": 203,
+   "secs": 3.716259002685547
+  },
+  "seed0/spatter/s2": {
+   "shift_top1": 0.74609375,
+   "selected_samples": 183,
+   "secs": 3.7130839824676514
+  },
+  "seed0/spatter/s3": {
+   "shift_top1": 0.638671875,
+   "selected_samples": 163,
+   "secs": 3.47285532951355
+  },
+  "seed0/spatter/s4": {
+   "shift_top1": 0.515625,
+   "selected_samples": 156,
+   "secs": 3.416555643081665
+  },
+  "seed0/spatter/s5": {
+   "shift_top1": 0.3828125,
+   "selected_samples": 145,
+   "secs": 3.0172879695892334
+  },
+  "seed0/saturate/s1": {
+   "shift_top1": 0.84375,
+   "selected_samples": 197,
+   "secs": 3.524104595184326
+  },
+  "seed0/saturate/s2": {
+   "shift_top1": 0.828125,
+   "selected_samples": 192,
+   "secs": 3.509415626525879
+  },
+  "seed0/saturate/s3": {
+   "shift_top1": 0.8203125,
+   "selected_samples": 196,
+   "secs": 3.510709285736084
+  },
+  "seed0/saturate/s4": {
+   "shift_top1": 0.75,
+   "selected_samples": 186,
+   "secs": 3.5033912658691406
+  },
+  "seed0/saturate/s5": {
+   "shift_top1": 0.673828125,
+   "selected_samples": 184,
+   "secs": 3.512403964996338
+  },
+  "seed0/plasma_noise/s1": {
+   "shift_top1": 0.8515625,
+   "selected_samples": 199,
+   "secs": 5.714511394500732
+  },
+  "seed0/plasma_noise/s2": {
+   "shift_top1": 0.853515625,
+   "selected_samples": 199,
+   "secs": 5.704339265823364
+  },
+  "seed0/plasma_noise/s3": {
+   "shift_top1": 0.853515625,
+   "selected_samples": 199,
+   "secs": 5.728647708892822
+  },
+  "seed0/plasma_noise/s4": {
+   "shift_top1": 0.837890625,
+   "selected_samples": 198,
+   "secs": 5.736710071563721
+  },
+  "seed0/plasma_noise/s5": {
+   "shift_top1": 0.828125,
+   "selected_samples": 189,
+   "secs": 5.75524640083313
+  },
+  "seed0/checkerboard_cutout/s1": {
+   "shift_top1": 0.83984375,
+   "selected_samples": 198,
+   "secs": 3.696075916290283
+  },
+  "seed0/checkerboard_cutout/s2": {
+   "shift_top1": 0.81640625,
+   "selected_samples": 186,
+   "secs": 3.6674139499664307
+  },
+  "seed0/checkerboard_cutout/s3": {
+   "shift_top1": 0.748046875,
+   "selected_samples": 173,
+   "secs": 3.5815999507904053
+  },
+  "seed0/checkerboard_cutout/s4": {
+   "shift_top1": 0.611328125,
+   "selected_samples": 145,
+   "secs": 3.017698287963867
+  },
+  "seed0/checkerboard_cutout/s5": {
+   "shift_top1": 0.400390625,
+   "selected_samples": 145,
+   "secs": 3.023979902267456
+  },
+  "seed0/single_freq_grating/s1": {
+   "shift_top1": 0.6875,
+   "selected_samples": 180,
+   "secs": 3.56542706489563
+  },
+  "seed0/single_freq_grating/s2": {
+   "shift_top1": 0.55078125,
+   "selected_samples": 164,
+   "secs": 3.4817264080047607
+  },
+  "seed0/single_freq_grating/s3": {
+   "shift_top1": 0.40625,
+   "selected_samples": 146,
+   "secs": 2.9942541122436523
+  },
+  "seed0/single_freq_grating/s4": {
+   "shift_top1": 0.310546875,
+   "selected_samples": 147,
+   "secs": 2.9963600635528564
+  },
+  "seed0/single_freq_grating/s5": {
+   "shift_top1": 0.19140625,
+   "selected_samples": 146,
+   "secs": 2.9997923374176025
+  },
+  "seed0/concentric_sine/s1": {
+   "shift_top1": 0.63671875,
+   "selected_samples": 181,
+   "secs": 3.624171495437622
+  },
+  "seed0/concentric_sine/s2": {
+   "shift_top1": 0.517578125,
+   "selected_samples": 172,
+   "secs": 3.5859525203704834
+  },
+  "seed0/concentric_sine/s3": {
+   "shift_top1": 0.431640625,
+   "selected_samples": 147,
+   "secs": 3.0182790756225586
+  },
+  "seed0/concentric_sine/s4": {
+   "shift_top1": 0.28515625,
+   "selected_samples": 147,
+   "secs": 3.0197553634643555
+  },
+  "seed0/concentric_sine/s5": {
+   "shift_top1": 0.177734375,
+   "selected_samples": 146,
+   "secs": 3.038250684738159
+  },
+  "seed0/sparkles/s1": {
+   "shift_top1": 0.828125,
+   "selected_samples": 202,
+   "secs": 3.8617308139801025
+  },
+  "seed0/sparkles/s2": {
+   "shift_top1": 0.822265625,
+   "selected_samples": 195,
+   "secs": 4.1415791511535645
+  },
+  "seed0/sparkles/s3": {
+   "shift_top1": 0.765625,
+   "selected_samples": 192,
+   "secs": 4.609917879104614
+  },
+  "seed0/sparkles/s4": {
+   "shift_top1": 0.693359375,
+   "selected_samples": 177,
+   "secs": 5.158195734024048
+  },
+  "seed0/sparkles/s5": {
+   "shift_top1": 0.576171875,
+   "selected_samples": 167,
+   "secs": 5.94091272354126
+  },
+  "seed0/inverse_sparkles/s1": {
+   "shift_top1": 0.84765625,
+   "selected_samples": 201,
+   "secs": 3.7015044689178467
+  },
+  "seed0/inverse_sparkles/s2": {
+   "shift_top1": 0.82421875,
+   "selected_samples": 196,
+   "secs": 3.7876713275909424
+  },
+  "seed0/inverse_sparkles/s3": {
+   "shift_top1": 0.763671875,
+   "selected_samples": 187,
+   "secs": 3.9046428203582764
+  },
+  "seed0/inverse_sparkles/s4": {
+   "shift_top1": 0.65625,
+   "selected_samples": 178,
+   "secs": 4.061219930648804
+  },
+  "seed0/inverse_sparkles/s5": {
+   "shift_top1": 0.525390625,
+   "selected_samples": 149,
+   "secs": 3.8103301525115967
+  },
+  "seed0/brownish_noise/s1": {
+   "shift_top1": 0.75,
+   "selected_samples": 177,
+   "secs": 3.7484872341156006
+  },
+  "seed0/brownish_noise/s2": {
+   "shift_top1": 0.59375,
+   "selected_samples": 163,
+   "secs": 3.537771463394165
+  },
+  "seed0/brownish_noise/s3": {
+   "shift_top1": 0.365234375,
+   "selected_samples": 146,
+   "secs": 3.050532817840576
+  },
+  "seed0/brownish_noise/s4": {
+   "shift_top1": 0.2265625,
+   "selected_samples": 145,
+   "secs": 2.9653384685516357
+  },
+  "seed0/brownish_noise/s5": {
+   "shift_top1": 0.10546875,
+   "selected_samples": 145,
+   "secs": 2.9626147747039795
+  },
+  "seed0/posterize/s1": {
+   "shift_top1": 0.845703125,
+   "selected_samples": 192,
+   "secs": 3.564458131790161
+  },
+  "seed0/posterize/s2": {
+   "shift_top1": 0.7578125,
+   "selected_samples": 187,
+   "secs": 3.5646438598632812
+  },
+  "seed0/posterize/s3": {
+   "shift_top1": 0.78515625,
+   "selected_samples": 184,
+   "secs": 3.5655875205993652
+  },
+  "seed0/posterize/s4": {
+   "shift_top1": 0.54296875,
+   "selected_samples": 149,
+   "secs": 3.154416799545288
+  },
+  "seed0/posterize/s5": {
+   "shift_top1": 0.537109375,
+   "selected_samples": 161,
+   "secs": 3.3974521160125732
+  }
+ },
+ "runtime_s": 228.45083045959473
+}

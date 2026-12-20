@@ -1,0 +1,1736 @@
+{
+ "experiment": "int8_v2",
+ "tag": "MEASURED",
+ "command": "python src/food101c/int8_v2.py --ckpt ft_seed0 --seed 0 --protocol testpool",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "torch": "2.12.1+cu130",
+  "torchvision": "0.27.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "date_utc": "2026-12-02T11:22:40+00:00",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive food-101.tar.gz from data.vision.ee.ethz.ch, Content-Length 4996278331, Last-Modified 2014-07-09"
+ },
+ "checkpoint": "ft_seed0",
+ "arch": "resnet50",
+ "seed": 0,
+ "alpha": 0.1,
+ "cpu_threads": 4,
+ "protocol": "testpool",
+ "tuning": {
+  "fp32_val_top1": 0.8433333333333334,
+  "n_calibration": 256,
+  "n_val_eval": 300,
+  "candidates": {
+   "default": {
+    "val_top1": 0.8066666666666666,
+    "lat1_p50_ms": 23.618065999983173,
+    "skip": []
+   },
+   "act8": {
+    "val_top1": 0.8266666666666667,
+    "lat1_p50_ms": 23.76380449993576,
+    "skip": []
+   },
+   "act8_skip1": {
+    "val_top1": 0.84,
+    "lat1_p50_ms": 27.316260500015233,
+    "skip": [
+     "layer1.2"
+    ]
+   },
+   "act8_skip2": {
+    "val_top1": 0.8333333333333334,
+    "lat1_p50_ms": 31.539650500008065,
+    "skip": [
+     "layer1.2",
+     "layer3.2"
+    ]
+   },
+   "act8_skip3": {
+    "val_top1": 0.8366666666666667,
+    "lat1_p50_ms": 34.37058999986675,
+    "skip": [
+     "layer1.2",
+     "layer3.2",
+     "layer1.0"
+    ]
+   },
+   "act8_skip4": {
+    "val_top1": 0.84,
+    "lat1_p50_ms": 37.6603789999308,
+    "skip": [
+     "layer1.2",
+     "layer3.2",
+     "layer1.0",
+     "layer2.1"
+    ]
+   }
+  },
+  "sensitivity_base": "act8",
+  "sensitivity": {
+   "conv1": 0.83,
+   "layer1.0": 0.8333333333333334,
+   "layer1.1": 0.83,
+   "layer1.2": 0.84,
+   "layer2.0": 0.8266666666666667,
+   "layer2.1": 0.8333333333333334,
+   "layer2.2": 0.8266666666666667,
+   "layer2.3": 0.83,
+   "layer3.0": 0.83,
+   "layer3.1": 0.82,
+   "layer3.2": 0.8366666666666667,
+   "layer3.3": 0.8266666666666667,
+   "layer3.4": 0.8266666666666667,
+   "layer3.5": 0.82,
+   "layer4.0": 0.8233333333333334,
+   "layer4.1": 0.8266666666666667,
+   "layer4.2": 0.8266666666666667,
+   "fc": 0.8266666666666667
+  },
+  "rule": "max val top-1 s.t. batch-1 single-thread p50 latency <= 1.25x default INT8",
+  "chosen": "act8_skip1"
+ },
+ "quantization": "FX static PTQ x86, activations 8-bit, per-channel int8 weights, units kept FP32: ['layer1.2']",
+ "size": {
+  "fp32": {
+   "state_dict_MB": 95.172927,
+   "torchscript_MB": 95.387275
+  },
+  "int8": {
+   "state_dict_MB": 24.501003,
+   "torchscript_MB": 24.676669
+  }
+ },
+ "latency_cpu": {
+  "fp32": [
+   {
+    "threads": 1,
+    "batch": 1,
+    "runs": 300,
+    "p50_ms": 98.47768349993657,
+    "p95_ms": 99.56280080008355,
+    "mean_ms": 98.5165823299902,
+    "images_per_s": 10.150575429529312
+   },
+   {
+    "threads": 4,
+    "batch": 1,
+    "runs": 300,
+    "p50_ms": 57.79856849994758,
+    "p95_ms": 58.71801294995294,
+    "mean_ms": 61.62150251999871,
+    "images_per_s": 16.228101540942774
+   },
+   {
+    "threads": 4,
+    "batch": 32,
+    "runs": 30,
+    "p50_ms": 2559.939308999901,
+    "p95_ms": 3103.561073100036,
+    "mean_ms": 2612.7914239333372,
+    "images_per_s": 12.247437628154296
+   }
+  ],
+  "int8": [
+   {
+    "threads": 1,
+    "batch": 1,
+    "runs": 300,
+    "p50_ms": 27.257136499883927,
+    "p95_ms": 27.938305999691693,
+    "mean_ms": 27.257147533320374,
+    "images_per_s": 36.68762473320272
+   },
+   {
+    "threads": 4,
+    "batch": 1,
+    "runs": 300,
+    "p50_ms": 13.00230650008416,
+    "p95_ms": 13.455661849911849,
+    "mean_ms": 13.115707733313684,
+    "images_per_s": 76.24445590991756
+   },
+   {
+    "threads": 4,
+    "batch": 32,
+    "runs": 30,
+    "p50_ms": 451.90227850002884,
+    "p95_ms": 459.59128335007335,
+    "mean_ms": 453.60862286667424,
+    "images_per_s": 70.54539615620473
+   }
+  ]
+ },
+ "clean": {
+  "n_test_images": 2943,
+  "top1_test": {
+   "fp32": 0.8518518518518519,
+   "int8": 0.8447162759089365
+  },
+  "top1_agreement_test": 0.9507305470608223,
+  "tau_pool": {
+   "fp32": 0.15238352119922638,
+   "int8": 0.13027454912662506
+  },
+  "note": "thresholds calibrated on the clean test pool, evaluated on the other test images",
+  "split_cp_fp32": {
+   "coverage": 0.8832173240525909,
+   "set_size": 1.151585460170147
+  },
+  "split_cp_int8_recalibrated": {
+   "coverage": 0.8955916473317865,
+   "set_size": 1.2103634957463263
+  },
+  "split_cp_int8_fp32_tau_transferred": {
+   "coverage": 0.8832173240525909,
+   "set_size": 1.1531322505800463
+  },
+  "test_100_half_splits": {
+   "fp32_coverage_mean": 0.9016847826086957,
+   "fp32_coverage_sd": 0.01125559967058839,
+   "int8_coverage_mean": 0.9015760869565217,
+   "int8_coverage_sd": 0.011524579430487982,
+   "fp32_set_size_mean": 1.1917255434782608,
+   "int8_set_size_mean": 1.2139945652173914,
+   "paired_coverage_diff_mean": -0.00010869565217391241,
+   "paired_coverage_diff_sd": 0.005621749674600296
+  }
+ },
+ "food101c_streams": {
+  "n_shift_per_condition": 43,
+  "summary": {
+   "splitcp_fp32": {
+    "mean_coverage": 0.4431007751937984,
+    "mean_set_size": 0.8905426356589148,
+    "min_coverage": 0.0
+   },
+   "splitcp_int8": {
+    "mean_coverage": 0.43503875968992245,
+    "mean_set_size": 0.9094573643410852,
+    "min_coverage": 0.0
+   },
+   "rtc_fp32": {
+    "mean_coverage": 0.7494573643410853,
+    "mean_set_size": 11.072558139534886,
+    "min_coverage": 0.3488372093023256
+   },
+   "rtc_int8": {
+    "mean_coverage": 0.7500775193798449,
+    "mean_set_size": 10.457984496124032,
+    "min_coverage": 0.37209302325581395
+   },
+   "top1_fp32": 0.4226356589147287,
+   "top1_int8": 0.42046511627906974
+  },
+  "per_condition": {
+   "gaussian_noise/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.2558139534883721,
+     "set_size": 0.9069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.6976744186046512,
+     "set_size": 8.418604651162791
+    },
+    "top1_fp32": 0.2558139534883721,
+    "splitcp_int8": {
+     "coverage": 0.3488372093023256,
+     "set_size": 1.069767441860465
+    },
+    "rtc_int8": {
+     "coverage": 0.6976744186046512,
+     "set_size": 8.069767441860465
+    },
+    "top1_int8": 0.27906976744186046
+   },
+   "gaussian_noise/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.046511627906976744,
+     "set_size": 0.3953488372093023
+    },
+    "rtc_fp32": {
+     "coverage": 0.5116279069767442,
+     "set_size": 23.046511627906977
+    },
+    "top1_fp32": 0.023255813953488372,
+    "splitcp_int8": {
+     "coverage": 0.046511627906976744,
+     "set_size": 0.4418604651162791
+    },
+    "rtc_int8": {
+     "coverage": 0.5116279069767442,
+     "set_size": 21.72093023255814
+    },
+    "top1_int8": 0.023255813953488372
+   },
+   "gaussian_noise/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.09302325581395349
+    },
+    "rtc_fp32": {
+     "coverage": 0.3953488372093023,
+     "set_size": 26.813953488372093
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.13953488372093023
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 23.46511627906977
+    },
+    "top1_int8": 0.0
+   },
+   "gaussian_noise/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.3488372093023256,
+     "set_size": 29.6046511627907
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.046511627906976744
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 24.558139534883722
+    },
+    "top1_int8": 0.0
+   },
+   "gaussian_noise/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.4186046511627907,
+     "set_size": 28.837209302325583
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 23.558139534883722
+    },
+    "top1_int8": 0.0
+   },
+   "shot_noise/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.32558139534883723,
+     "set_size": 0.9767441860465116
+    },
+    "rtc_fp32": {
+     "coverage": 0.7906976744186046,
+     "set_size": 9.186046511627907
+    },
+    "top1_fp32": 0.32558139534883723,
+    "splitcp_int8": {
+     "coverage": 0.4418604651162791,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_int8": {
+     "coverage": 0.813953488372093,
+     "set_size": 9.069767441860465
+    },
+    "top1_int8": 0.3953488372093023
+   },
+   "shot_noise/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.5813953488372093
+    },
+    "rtc_fp32": {
+     "coverage": 0.5116279069767442,
+     "set_size": 23.511627906976745
+    },
+    "top1_fp32": 0.023255813953488372,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.6976744186046512
+    },
+    "rtc_int8": {
+     "coverage": 0.5348837209302325,
+     "set_size": 21.837209302325583
+    },
+    "top1_int8": 0.023255813953488372
+   },
+   "shot_noise/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.09302325581395349
+    },
+    "rtc_fp32": {
+     "coverage": 0.3953488372093023,
+     "set_size": 26.13953488372093
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.18604651162790697
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 23.325581395348838
+    },
+    "top1_int8": 0.0
+   },
+   "shot_noise/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.3488372093023256,
+     "set_size": 28.813953488372093
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.023255813953488372
+    },
+    "rtc_int8": {
+     "coverage": 0.37209302325581395,
+     "set_size": 23.6046511627907
+    },
+    "top1_int8": 0.0
+   },
+   "shot_noise/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.4186046511627907,
+     "set_size": 27.558139534883722
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.023255813953488372
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 23.511627906976745
+    },
+    "top1_int8": 0.0
+   },
+   "impulse_noise/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.20930232558139536,
+     "set_size": 0.9069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.6046511627906976,
+     "set_size": 11.837209302325581
+    },
+    "top1_fp32": 0.2558139534883721,
+    "splitcp_int8": {
+     "coverage": 0.27906976744186046,
+     "set_size": 1.0
+    },
+    "rtc_int8": {
+     "coverage": 0.6744186046511628,
+     "set_size": 11.767441860465116
+    },
+    "top1_int8": 0.27906976744186046
+   },
+   "impulse_noise/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.3953488372093023
+    },
+    "rtc_fp32": {
+     "coverage": 0.46511627906976744,
+     "set_size": 24.302325581395348
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.4883720930232558
+    },
+    "rtc_int8": {
+     "coverage": 0.4418604651162791,
+     "set_size": 23.162790697674417
+    },
+    "top1_int8": 0.0
+   },
+   "impulse_noise/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.06976744186046512
+    },
+    "rtc_fp32": {
+     "coverage": 0.3953488372093023,
+     "set_size": 26.88372093023256
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.2558139534883721
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 24.209302325581394
+    },
+    "top1_int8": 0.0
+   },
+   "impulse_noise/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.3953488372093023,
+     "set_size": 29.837209302325583
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.06976744186046512
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 24.209302325581394
+    },
+    "top1_int8": 0.0
+   },
+   "impulse_noise/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.3953488372093023,
+     "set_size": 29.093023255813954
+    },
+    "top1_fp32": 0.0,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.0
+    },
+    "rtc_int8": {
+     "coverage": 0.3953488372093023,
+     "set_size": 24.069767441860463
+    },
+    "top1_int8": 0.0
+   },
+   "defocus_blur/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 1.069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.9767441860465116,
+     "set_size": 3.046511627906977
+    },
+    "top1_fp32": 0.8837209302325582,
+    "splitcp_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_int8": {
+     "coverage": 0.9767441860465116,
+     "set_size": 3.744186046511628
+    },
+    "top1_int8": 0.8837209302325582
+   },
+   "defocus_blur/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.8604651162790697,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 4.674418604651163
+    },
+    "top1_fp32": 0.7906976744186046,
+    "splitcp_int8": {
+     "coverage": 0.8372093023255814,
+     "set_size": 1.2325581395348837
+    },
+    "rtc_int8": {
+     "coverage": 0.9302325581395349,
+     "set_size": 5.0
+    },
+    "top1_int8": 0.7209302325581395
+   },
+   "defocus_blur/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.5348837209302325,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_fp32": {
+     "coverage": 0.813953488372093,
+     "set_size": 7.023255813953488
+    },
+    "top1_fp32": 0.4883720930232558,
+    "splitcp_int8": {
+     "coverage": 0.4883720930232558,
+     "set_size": 1.186046511627907
+    },
+    "rtc_int8": {
+     "coverage": 0.8372093023255814,
+     "set_size": 7.023255813953488
+    },
+    "top1_int8": 0.4883720930232558
+   },
+   "defocus_blur/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.4186046511627907,
+     "set_size": 1.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.7674418604651163,
+     "set_size": 8.953488372093023
+    },
+    "top1_fp32": 0.4418604651162791,
+    "splitcp_int8": {
+     "coverage": 0.3488372093023256,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 9.604651162790697
+    },
+    "top1_int8": 0.37209302325581395
+   },
+   "defocus_blur/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.3023255813953488,
+     "set_size": 0.9069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.7441860465116279,
+     "set_size": 10.372093023255815
+    },
+    "top1_fp32": 0.3023255813953488,
+    "splitcp_int8": {
+     "coverage": 0.2558139534883721,
+     "set_size": 0.8604651162790697
+    },
+    "rtc_int8": {
+     "coverage": 0.7209302325581395,
+     "set_size": 10.395348837209303
+    },
+    "top1_int8": 0.27906976744186046
+   },
+   "glass_blur/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.6976744186046512,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_fp32": {
+     "coverage": 0.9302325581395349,
+     "set_size": 4.534883720930233
+    },
+    "top1_fp32": 0.6976744186046512,
+    "splitcp_int8": {
+     "coverage": 0.7441860465116279,
+     "set_size": 1.2093023255813953
+    },
+    "rtc_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 4.488372093023256
+    },
+    "top1_int8": 0.6744186046511628
+   },
+   "glass_blur/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.5581395348837209,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_fp32": {
+     "coverage": 0.8604651162790697,
+     "set_size": 5.744186046511628
+    },
+    "top1_fp32": 0.627906976744186,
+    "splitcp_int8": {
+     "coverage": 0.627906976744186,
+     "set_size": 1.069767441860465
+    },
+    "rtc_int8": {
+     "coverage": 0.8837209302325582,
+     "set_size": 5.744186046511628
+    },
+    "top1_int8": 0.6511627906976745
+   },
+   "glass_blur/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.2558139534883721,
+     "set_size": 1.0465116279069768
+    },
+    "rtc_fp32": {
+     "coverage": 0.7441860465116279,
+     "set_size": 8.348837209302326
+    },
+    "top1_fp32": 0.2558139534883721,
+    "splitcp_int8": {
+     "coverage": 0.3023255813953488,
+     "set_size": 0.9767441860465116
+    },
+    "rtc_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 8.837209302325581
+    },
+    "top1_int8": 0.3023255813953488
+   },
+   "glass_blur/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.13953488372093023,
+     "set_size": 0.9534883720930233
+    },
+    "rtc_fp32": {
+     "coverage": 0.5116279069767442,
+     "set_size": 9.116279069767442
+    },
+    "top1_fp32": 0.11627906976744186,
+    "splitcp_int8": {
+     "coverage": 0.11627906976744186,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_int8": {
+     "coverage": 0.5813953488372093,
+     "set_size": 9.418604651162791
+    },
+    "top1_int8": 0.13953488372093023
+   },
+   "glass_blur/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.09302325581395349,
+     "set_size": 0.9302325581395349
+    },
+    "rtc_fp32": {
+     "coverage": 0.5348837209302325,
+     "set_size": 11.116279069767442
+    },
+    "top1_fp32": 0.06976744186046512,
+    "splitcp_int8": {
+     "coverage": 0.09302325581395349,
+     "set_size": 0.8837209302325582
+    },
+    "rtc_int8": {
+     "coverage": 0.5813953488372093,
+     "set_size": 11.604651162790697
+    },
+    "top1_int8": 0.09302325581395349
+   },
+   "motion_blur/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.9302325581395349,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_fp32": {
+     "coverage": 0.9767441860465116,
+     "set_size": 3.0930232558139537
+    },
+    "top1_fp32": 0.8604651162790697,
+    "splitcp_int8": {
+     "coverage": 0.8837209302325582,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_int8": {
+     "coverage": 0.9767441860465116,
+     "set_size": 3.13953488372093
+    },
+    "top1_int8": 0.8604651162790697
+   },
+   "motion_blur/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.813953488372093,
+     "set_size": 1.186046511627907
+    },
+    "rtc_fp32": {
+     "coverage": 0.9534883720930233,
+     "set_size": 4.558139534883721
+    },
+    "top1_fp32": 0.7674418604651163,
+    "splitcp_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_int8": {
+     "coverage": 0.9534883720930233,
+     "set_size": 4.72093023255814
+    },
+    "top1_int8": 0.7906976744186046
+   },
+   "motion_blur/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.5348837209302325,
+     "set_size": 1.069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.8837209302325582,
+     "set_size": 6.837209302325581
+    },
+    "top1_fp32": 0.4883720930232558,
+    "splitcp_int8": {
+     "coverage": 0.5116279069767442,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_int8": {
+     "coverage": 0.8604651162790697,
+     "set_size": 6.8604651162790695
+    },
+    "top1_int8": 0.5116279069767442
+   },
+   "motion_blur/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.37209302325581395,
+     "set_size": 0.813953488372093
+    },
+    "rtc_fp32": {
+     "coverage": 0.8837209302325582,
+     "set_size": 21.348837209302324
+    },
+    "top1_fp32": 0.32558139534883723,
+    "splitcp_int8": {
+     "coverage": 0.37209302325581395,
+     "set_size": 0.8837209302325582
+    },
+    "rtc_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 18.53488372093023
+    },
+    "top1_int8": 0.3488372093023256
+   },
+   "motion_blur/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.23255813953488372,
+     "set_size": 0.6976744186046512
+    },
+    "rtc_fp32": {
+     "coverage": 0.8372093023255814,
+     "set_size": 21.813953488372093
+    },
+    "top1_fp32": 0.20930232558139536,
+    "splitcp_int8": {
+     "coverage": 0.18604651162790697,
+     "set_size": 0.7441860465116279
+    },
+    "rtc_int8": {
+     "coverage": 0.7441860465116279,
+     "set_size": 18.697674418604652
+    },
+    "top1_int8": 0.23255813953488372
+   },
+   "zoom_blur/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.7906976744186046,
+     "set_size": 1.2093023255813953
+    },
+    "rtc_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 4.1395348837209305
+    },
+    "top1_fp32": 0.7209302325581395,
+    "splitcp_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_int8": {
+     "coverage": 0.9302325581395349,
+     "set_size": 4.930232558139535
+    },
+    "top1_int8": 0.7674418604651163
+   },
+   "zoom_blur/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.5581395348837209,
+     "set_size": 1.069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 5.930232558139535
+    },
+    "top1_fp32": 0.5581395348837209,
+    "splitcp_int8": {
+     "coverage": 0.5348837209302325,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 6.27906976744186
+    },
+    "top1_int8": 0.5348837209302325
+   },
+   "zoom_blur/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.46511627906976744,
+     "set_size": 1.0
+    },
+    "rtc_fp32": {
+     "coverage": 0.8837209302325582,
+     "set_size": 8.627906976744185
+    },
+    "top1_fp32": 0.46511627906976744,
+    "splitcp_int8": {
+     "coverage": 0.5116279069767442,
+     "set_size": 1.0465116279069768
+    },
+    "rtc_int8": {
+     "coverage": 0.8837209302325582,
+     "set_size": 8.44186046511628
+    },
+    "top1_int8": 0.4883720930232558
+   },
+   "zoom_blur/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.32558139534883723,
+     "set_size": 0.8837209302325582
+    },
+    "rtc_fp32": {
+     "coverage": 0.8604651162790697,
+     "set_size": 10.674418604651162
+    },
+    "top1_fp32": 0.3488372093023256,
+    "splitcp_int8": {
+     "coverage": 0.3488372093023256,
+     "set_size": 1.0
+    },
+    "rtc_int8": {
+     "coverage": 0.8372093023255814,
+     "set_size": 10.162790697674419
+    },
+    "top1_int8": 0.32558139534883723
+   },
+   "zoom_blur/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.23255813953488372,
+     "set_size": 0.9534883720930233
+    },
+    "rtc_fp32": {
+     "coverage": 0.8604651162790697,
+     "set_size": 20.72093023255814
+    },
+    "top1_fp32": 0.20930232558139536,
+    "splitcp_int8": {
+     "coverage": 0.27906976744186046,
+     "set_size": 0.9534883720930233
+    },
+    "rtc_int8": {
+     "coverage": 0.7906976744186046,
+     "set_size": 14.511627906976743
+    },
+    "top1_int8": 0.23255813953488372
+   },
+   "snow/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.5348837209302325,
+     "set_size": 1.2325581395348837
+    },
+    "rtc_fp32": {
+     "coverage": 0.7209302325581395,
+     "set_size": 6.465116279069767
+    },
+    "top1_fp32": 0.3953488372093023,
+    "splitcp_int8": {
+     "coverage": 0.4883720930232558,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_int8": {
+     "coverage": 0.7209302325581395,
+     "set_size": 6.976744186046512
+    },
+    "top1_int8": 0.3953488372093023
+   },
+   "snow/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.16279069767441862,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_fp32": {
+     "coverage": 0.5581395348837209,
+     "set_size": 6.534883720930233
+    },
+    "top1_fp32": 0.16279069767441862,
+    "splitcp_int8": {
+     "coverage": 0.16279069767441862,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_int8": {
+     "coverage": 0.5348837209302325,
+     "set_size": 6.395348837209302
+    },
+    "top1_int8": 0.16279069767441862
+   },
+   "snow/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.20930232558139536,
+     "set_size": 1.069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.5581395348837209,
+     "set_size": 8.30232558139535
+    },
+    "top1_fp32": 0.18604651162790697,
+    "splitcp_int8": {
+     "coverage": 0.23255813953488372,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_int8": {
+     "coverage": 0.6046511627906976,
+     "set_size": 9.279069767441861
+    },
+    "top1_int8": 0.18604651162790697
+   },
+   "snow/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.18604651162790697,
+     "set_size": 1.0465116279069768
+    },
+    "rtc_fp32": {
+     "coverage": 0.46511627906976744,
+     "set_size": 8.023255813953488
+    },
+    "top1_fp32": 0.16279069767441862,
+    "splitcp_int8": {
+     "coverage": 0.16279069767441862,
+     "set_size": 1.069767441860465
+    },
+    "rtc_int8": {
+     "coverage": 0.46511627906976744,
+     "set_size": 9.790697674418604
+    },
+    "top1_int8": 0.13953488372093023
+   },
+   "snow/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.06976744186046512,
+     "set_size": 1.186046511627907
+    },
+    "rtc_fp32": {
+     "coverage": 0.4186046511627907,
+     "set_size": 8.581395348837209
+    },
+    "top1_fp32": 0.046511627906976744,
+    "splitcp_int8": {
+     "coverage": 0.046511627906976744,
+     "set_size": 1.0
+    },
+    "rtc_int8": {
+     "coverage": 0.46511627906976744,
+     "set_size": 9.372093023255815
+    },
+    "top1_int8": 0.046511627906976744
+   },
+   "frost/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.8372093023255814,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_fp32": {
+     "coverage": 0.9534883720930233,
+     "set_size": 3.395348837209302
+    },
+    "top1_fp32": 0.7674418604651163,
+    "splitcp_int8": {
+     "coverage": 0.7906976744186046,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_int8": {
+     "coverage": 0.9534883720930233,
+     "set_size": 3.744186046511628
+    },
+    "top1_int8": 0.7209302325581395
+   },
+   "frost/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.6511627906976745,
+     "set_size": 1.0465116279069768
+    },
+    "rtc_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 5.023255813953488
+    },
+    "top1_fp32": 0.627906976744186,
+    "splitcp_int8": {
+     "coverage": 0.6511627906976745,
+     "set_size": 1.2325581395348837
+    },
+    "rtc_int8": {
+     "coverage": 0.8837209302325582,
+     "set_size": 5.511627906976744
+    },
+    "top1_int8": 0.627906976744186
+   },
+   "frost/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.6511627906976745,
+     "set_size": 1.0465116279069768
+    },
+    "rtc_fp32": {
+     "coverage": 0.8604651162790697,
+     "set_size": 6.674418604651163
+    },
+    "top1_fp32": 0.627906976744186,
+    "splitcp_int8": {
+     "coverage": 0.6046511627906976,
+     "set_size": 0.9534883720930233
+    },
+    "rtc_int8": {
+     "coverage": 0.8604651162790697,
+     "set_size": 7.27906976744186
+    },
+    "top1_int8": 0.6046511627906976
+   },
+   "frost/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.5581395348837209,
+     "set_size": 0.9302325581395349
+    },
+    "rtc_fp32": {
+     "coverage": 0.813953488372093,
+     "set_size": 6.8604651162790695
+    },
+    "top1_fp32": 0.5581395348837209,
+    "splitcp_int8": {
+     "coverage": 0.4883720930232558,
+     "set_size": 0.9534883720930233
+    },
+    "rtc_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 7.209302325581396
+    },
+    "top1_int8": 0.5116279069767442
+   },
+   "frost/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.5813953488372093,
+     "set_size": 1.0465116279069768
+    },
+    "rtc_fp32": {
+     "coverage": 0.813953488372093,
+     "set_size": 7.465116279069767
+    },
+    "top1_fp32": 0.5581395348837209,
+    "splitcp_int8": {
+     "coverage": 0.5116279069767442,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 8.0
+    },
+    "top1_int8": 0.5348837209302325
+   },
+   "fog/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.8372093023255814,
+     "set_size": 1.2093023255813953
+    },
+    "rtc_fp32": {
+     "coverage": 0.9534883720930233,
+     "set_size": 3.558139534883721
+    },
+    "top1_fp32": 0.7674418604651163,
+    "splitcp_int8": {
+     "coverage": 0.7441860465116279,
+     "set_size": 1.186046511627907
+    },
+    "rtc_int8": {
+     "coverage": 0.9534883720930233,
+     "set_size": 4.116279069767442
+    },
+    "top1_int8": 0.6976744186046512
+   },
+   "fog/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.7906976744186046,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_fp32": {
+     "coverage": 0.9534883720930233,
+     "set_size": 4.116279069767442
+    },
+    "top1_fp32": 0.7674418604651163,
+    "splitcp_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_int8": {
+     "coverage": 0.9767441860465116,
+     "set_size": 4.488372093023256
+    },
+    "top1_int8": 0.7674418604651163
+   },
+   "fog/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.6511627906976745,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 5.465116279069767
+    },
+    "top1_fp32": 0.627906976744186,
+    "splitcp_int8": {
+     "coverage": 0.6511627906976745,
+     "set_size": 1.2325581395348837
+    },
+    "rtc_int8": {
+     "coverage": 0.8837209302325582,
+     "set_size": 5.465116279069767
+    },
+    "top1_int8": 0.6511627906976745
+   },
+   "fog/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.5813953488372093,
+     "set_size": 1.069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 0.813953488372093,
+     "set_size": 5.767441860465116
+    },
+    "top1_fp32": 0.5348837209302325,
+    "splitcp_int8": {
+     "coverage": 0.6046511627906976,
+     "set_size": 1.069767441860465
+    },
+    "rtc_int8": {
+     "coverage": 0.813953488372093,
+     "set_size": 6.232558139534884
+    },
+    "top1_int8": 0.5348837209302325
+   },
+   "fog/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.3488372093023256,
+     "set_size": 0.813953488372093
+    },
+    "rtc_fp32": {
+     "coverage": 0.7906976744186046,
+     "set_size": 9.418604651162791
+    },
+    "top1_fp32": 0.3023255813953488,
+    "splitcp_int8": {
+     "coverage": 0.3488372093023256,
+     "set_size": 0.9302325581395349
+    },
+    "rtc_int8": {
+     "coverage": 0.7906976744186046,
+     "set_size": 9.837209302325581
+    },
+    "top1_int8": 0.3488372093023256
+   },
+   "brightness/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.9534883720930233,
+     "set_size": 1.186046511627907
+    },
+    "rtc_fp32": {
+     "coverage": 1.0,
+     "set_size": 2.441860465116279
+    },
+    "top1_fp32": 0.9069767441860465,
+    "splitcp_int8": {
+     "coverage": 0.9302325581395349,
+     "set_size": 1.186046511627907
+    },
+    "rtc_int8": {
+     "coverage": 1.0,
+     "set_size": 2.5813953488372094
+    },
+    "top1_int8": 0.9069767441860465
+   },
+   "brightness/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_fp32": {
+     "coverage": 1.0,
+     "set_size": 2.7674418604651163
+    },
+    "top1_fp32": 0.8837209302325582,
+    "splitcp_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_int8": {
+     "coverage": 1.0,
+     "set_size": 2.744186046511628
+    },
+    "top1_int8": 0.8604651162790697
+   },
+   "brightness/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 1.2093023255813953
+    },
+    "rtc_fp32": {
+     "coverage": 1.0,
+     "set_size": 2.697674418604651
+    },
+    "top1_fp32": 0.8604651162790697,
+    "splitcp_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 1.2325581395348837
+    },
+    "rtc_int8": {
+     "coverage": 1.0,
+     "set_size": 2.953488372093023
+    },
+    "top1_int8": 0.8837209302325582
+   },
+   "brightness/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.813953488372093,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_fp32": {
+     "coverage": 0.9767441860465116,
+     "set_size": 2.9302325581395348
+    },
+    "top1_fp32": 0.7674418604651163,
+    "splitcp_int8": {
+     "coverage": 0.8372093023255814,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_int8": {
+     "coverage": 0.9767441860465116,
+     "set_size": 3.4651162790697674
+    },
+    "top1_int8": 0.7906976744186046
+   },
+   "brightness/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.7674418604651163,
+     "set_size": 1.069767441860465
+    },
+    "rtc_fp32": {
+     "coverage": 1.0,
+     "set_size": 4.0
+    },
+    "top1_fp32": 0.7441860465116279,
+    "splitcp_int8": {
+     "coverage": 0.7674418604651163,
+     "set_size": 1.069767441860465
+    },
+    "rtc_int8": {
+     "coverage": 1.0,
+     "set_size": 4.1395348837209305
+    },
+    "top1_int8": 0.7441860465116279
+   },
+   "contrast/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.9302325581395349,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_fp32": {
+     "coverage": 1.0,
+     "set_size": 3.0697674418604652
+    },
+    "top1_fp32": 0.8837209302325582,
+    "splitcp_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_int8": {
+     "coverage": 1.0,
+     "set_size": 3.3488372093023258
+    },
+    "top1_int8": 0.8372093023255814
+   },
+   "contrast/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.8837209302325582,
+     "set_size": 1.1627906976744187
+    },
+    "rtc_fp32": {
+     "coverage": 0.9767441860465116,
+     "set_size": 3.2325581395348837
+    },
+    "top1_fp32": 0.8372093023255814,
+    "splitcp_int8": {
+     "coverage": 0.813953488372093,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_int8": {
+     "coverage": 0.9767441860465116,
+     "set_size": 3.697674418604651
+    },
+    "top1_int8": 0.7906976744186046
+   },
+   "contrast/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.8372093023255814,
+     "set_size": 1.2790697674418605
+    },
+    "rtc_fp32": {
+     "coverage": 0.9302325581395349,
+     "set_size": 4.3023255813953485
+    },
+    "top1_fp32": 0.8372093023255814,
+    "splitcp_int8": {
+     "coverage": 0.7906976744186046,
+     "set_size": 1.255813953488372
+    },
+    "rtc_int8": {
+     "coverage": 0.9302325581395349,
+     "set_size": 5.023255813953488
+    },
+    "top1_int8": 0.7674418604651163
+   },
+   "contrast/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.3953488372093023,
+     "set_size": 0.8837209302325582
+    },
+    "rtc_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 19.41860465116279
+    },
+    "top1_fp32": 0.4883720930232558,
+    "splitcp_int8": {
+     "coverage": 0.37209302325581395,
+     "set_size": 0.8604651162790697
+    },
+    "rtc_int8": {
+     "coverage": 0.9302325581395349,
+     "set_size": 17.88372093023256
+    },
+    "top1_int8": 0.4186046511627907
+   },
+   "contrast/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.023255813953488372,
+     "set_size": 0.09302325581395349
+    },
+    "rtc_fp32": {
+     "coverage": 0.5116279069767442,
+     "set_size": 20.232558139534884
+    },
+    "top1_fp32": 0.06976744186046512,
+    "splitcp_int8": {
+     "coverage": 0.0,
+     "set_size": 0.046511627906976744
+    },
+    "rtc_int8": {
+     "coverage": 0.4418604651162791,
+     "set_size": 17.697674418604652
+    },
+    "top1_int8": 0.11627906976744186
+   },
+   "elastic_transform/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.9767441860465116,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_fp32": {
+     "coverage": 0.9767441860465116,
+     "set_size": 2.395348837209302
+    },
+    "top1_fp32": 0.9534883720930233,
+    "splitcp_int8": {
+     "coverage": 0.9534883720930233,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_int8": {
+     "coverage": 0.9767441860465116,
+     "set_size": 2.5348837209302326
+    },
+    "top1_int8": 0.9302325581395349
+   },
+   "elastic_transform/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.7209302325581395,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_fp32": {
+     "coverage": 0.8837209302325582,
+     "set_size": 4.441860465116279
+    },
+    "top1_fp32": 0.7209302325581395,
+    "splitcp_int8": {
+     "coverage": 0.7209302325581395,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 4.674418604651163
+    },
+    "top1_int8": 0.6744186046511628
+   },
+   "elastic_transform/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.7441860465116279,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_fp32": {
+     "coverage": 0.9767441860465116,
+     "set_size": 4.186046511627907
+    },
+    "top1_fp32": 0.6511627906976745,
+    "splitcp_int8": {
+     "coverage": 0.6744186046511628,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_int8": {
+     "coverage": 0.9767441860465116,
+     "set_size": 4.4186046511627906
+    },
+    "top1_int8": 0.6744186046511628
+   },
+   "elastic_transform/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.5116279069767442,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_fp32": {
+     "coverage": 0.8604651162790697,
+     "set_size": 6.023255813953488
+    },
+    "top1_fp32": 0.46511627906976744,
+    "splitcp_int8": {
+     "coverage": 0.5348837209302325,
+     "set_size": 1.069767441860465
+    },
+    "rtc_int8": {
+     "coverage": 0.8837209302325582,
+     "set_size": 5.813953488372093
+    },
+    "top1_int8": 0.4883720930232558
+   },
+   "elastic_transform/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.20930232558139536,
+     "set_size": 0.9767441860465116
+    },
+    "rtc_fp32": {
+     "coverage": 0.627906976744186,
+     "set_size": 10.116279069767442
+    },
+    "top1_fp32": 0.23255813953488372,
+    "splitcp_int8": {
+     "coverage": 0.20930232558139536,
+     "set_size": 0.9767441860465116
+    },
+    "rtc_int8": {
+     "coverage": 0.627906976744186,
+     "set_size": 10.162790697674419
+    },
+    "top1_int8": 0.20930232558139536
+   },
+   "pixelate/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.5813953488372093,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_fp32": {
+     "coverage": 0.9069767441860465,
+     "set_size": 4.3023255813953485
+    },
+    "top1_fp32": 0.5348837209302325,
+    "splitcp_int8": {
+     "coverage": 0.5813953488372093,
+     "set_size": 1.0930232558139534
+    },
+    "rtc_int8": {
+     "coverage": 0.8604651162790697,
+     "set_size": 4.441860465116279
+    },
+    "top1_int8": 0.5116279069767442
+   },
+   "pixelate/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.5116279069767442,
+     "set_size": 1.3255813953488371
+    },
+    "rtc_fp32": {
+     "coverage": 0.7674418604651163,
+     "set_size": 5.348837209302325
+    },
+    "top1_fp32": 0.4186046511627907,
+    "splitcp_int8": {
+     "coverage": 0.4883720930232558,
+     "set_size": 1.2790697674418605
+    },
+    "rtc_int8": {
+     "coverage": 0.7209302325581395,
+     "set_size": 5.511627906976744
+    },
+    "top1_int8": 0.4186046511627907
+   },
+   "pixelate/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.3023255813953488,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_fp32": {
+     "coverage": 0.6511627906976745,
+     "set_size": 10.255813953488373
+    },
+    "top1_fp32": 0.27906976744186046,
+    "splitcp_int8": {
+     "coverage": 0.3488372093023256,
+     "set_size": 1.0232558139534884
+    },
+    "rtc_int8": {
+     "coverage": 0.627906976744186,
+     "set_size": 10.720930232558139
+    },
+    "top1_int8": 0.32558139534883723
+   },
+   "pixelate/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.23255813953488372,
+     "set_size": 0.7209302325581395
+    },
+    "rtc_fp32": {
+     "coverage": 0.6046511627906976,
+     "set_size": 24.488372093023255
+    },
+    "top1_fp32": 0.20930232558139536,
+    "splitcp_int8": {
+     "coverage": 0.20930232558139536,
+     "set_size": 0.6511627906976745
+    },
+    "rtc_int8": {
+     "coverage": 0.5581395348837209,
+     "set_size": 22.976744186046513
+    },
+    "top1_int8": 0.20930232558139536
+   },
+   "pixelate/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.09302325581395349,
+     "set_size": 0.6511627906976745
+    },
+    "rtc_fp32": {
+     "coverage": 0.5348837209302325,
+     "set_size": 26.0
+    },
+    "top1_fp32": 0.09302325581395349,
+    "splitcp_int8": {
+     "coverage": 0.09302325581395349,
+     "set_size": 0.6511627906976745
+    },
+    "rtc_int8": {
+     "coverage": 0.5348837209302325,
+     "set_size": 25.25581395348837
+    },
+    "top1_int8": 0.09302325581395349
+   },
+   "jpeg_compression/s1": {
+    "splitcp_fp32": {
+     "coverage": 0.7441860465116279,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_fp32": {
+     "coverage": 0.9302325581395349,
+     "set_size": 4.069767441860465
+    },
+    "top1_fp32": 0.6976744186046512,
+    "splitcp_int8": {
+     "coverage": 0.6976744186046512,
+     "set_size": 1.0465116279069768
+    },
+    "rtc_int8": {
+     "coverage": 0.9534883720930233,
+     "set_size": 4.372093023255814
+    },
+    "top1_int8": 0.6744186046511628
+   },
+   "jpeg_compression/s2": {
+    "splitcp_fp32": {
+     "coverage": 0.6744186046511628,
+     "set_size": 1.2093023255813953
+    },
+    "rtc_fp32": {
+     "coverage": 0.8372093023255814,
+     "set_size": 4.767441860465116
+    },
+    "top1_fp32": 0.627906976744186,
+    "splitcp_int8": {
+     "coverage": 0.6744186046511628,
+     "set_size": 1.1162790697674418
+    },
+    "rtc_int8": {
+     "coverage": 0.9069767441860465,
+     "set_size": 5.1395348837209305
+    },
+    "top1_int8": 0.6511627906976745
+   },
+   "jpeg_compression/s3": {
+    "splitcp_fp32": {
+     "coverage": 0.6511627906976745,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_fp32": {
+     "coverage": 0.8604651162790697,
+     "set_size": 6.069767441860465
+    },
+    "top1_fp32": 0.6046511627906976,
+    "splitcp_int8": {
+     "coverage": 0.6046511627906976,
+     "set_size": 1.255813953488372
+    },
+    "rtc_int8": {
+     "coverage": 0.8604651162790697,
+     "set_size": 6.0
+    },
+    "top1_int8": 0.6046511627906976
+   },
+   "jpeg_compression/s4": {
+    "splitcp_fp32": {
+     "coverage": 0.27906976744186046,
+     "set_size": 1.186046511627907
+    },
+    "rtc_fp32": {
+     "coverage": 0.6976744186046512,
+     "set_size": 8.790697674418604
+    },
+    "top1_fp32": 0.2558139534883721,
+    "splitcp_int8": {
+     "coverage": 0.27906976744186046,
+     "set_size": 1.1395348837209303
+    },
+    "rtc_int8": {
+     "coverage": 0.6976744186046512,
+     "set_size": 8.767441860465116
+    },
+    "top1_int8": 0.2558139534883721
+   },
+   "jpeg_compression/s5": {
+    "splitcp_fp32": {
+     "coverage": 0.06976744186046512,
+     "set_size": 0.7906976744186046
+    },
+    "rtc_fp32": {
+     "coverage": 0.46511627906976744,
+     "set_size": 13.883720930232558
+    },
+    "top1_fp32": 0.06976744186046512,
+    "splitcp_int8": {
+     "coverage": 0.06976744186046512,
+     "set_size": 0.813953488372093
+    },
+    "rtc_int8": {
+     "coverage": 0.5116279069767442,
+     "set_size": 14.046511627906977
+    },
+    "top1_int8": 0.06976744186046512
+   }
+  }
+ },
+ "runtime_s": 1529.201245546341
+}

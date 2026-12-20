@@ -1,0 +1,332 @@
+{
+ "experiment": "food101c_accuracy_ft_seed1",
+ "tag": "MEASURED",
+ "command": "python src/food101c/make_logits.py --ckpt ft_seed1 --seeds 1 --splits testcal",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "torch": "2.12.1+cu130",
+  "torchvision": "0.27.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "date_utc": "2026-12-02T12:08:31+00:00",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive food-101.tar.gz from data.vision.ee.ethz.ch, Content-Length 4996278331, Last-Modified 2014-07-09"
+ },
+ "base_seed": 0,
+ "checkpoint": "ft_seed1",
+ "stream_seeds": [
+  1
+ ],
+ "note": "clean rows: whole split; corrupted rows: union of the stream images of the given seeds",
+ "top1": {
+  "testcal/speckle_noise/s1": 0.4142795138888889,
+  "testcal/speckle_noise/s2": 0.2591145833333333,
+  "testcal/speckle_noise/s3": 0.09027777777777778,
+  "testcal/speckle_noise/s4": 0.046875,
+  "testcal/speckle_noise/s5": 0.021484375,
+  "testcal/gaussian_blur/s1": 0.8467881944444444,
+  "testcal/gaussian_blur/s2": 0.7178819444444444,
+  "testcal/gaussian_blur/s3": 0.5067274305555556,
+  "testcal/gaussian_blur/s4": 0.3203125,
+  "testcal/gaussian_blur/s5": 0.14930555555555555,
+  "testcal/spatter/s1": 0.84765625,
+  "testcal/spatter/s2": 0.6924913194444444,
+  "testcal/spatter/s3": 0.5082465277777778,
+  "testcal/spatter/s4": 0.5672743055555556,
+  "testcal/spatter/s5": 0.3917100694444444,
+  "testcal/saturate/s1": 0.6577690972222222,
+  "testcal/saturate/s2": 0.5540364583333334,
+  "testcal/saturate/s3": 0.8042534722222222,
+  "testcal/saturate/s4": 0.7052951388888888,
+  "testcal/saturate/s5": 0.669921875,
+  "testcal/plasma_noise/s1": 0.8606770833333334,
+  "testcal/plasma_noise/s2": 0.8563368055555556,
+  "testcal/plasma_noise/s3": 0.8526475694444444,
+  "testcal/plasma_noise/s4": 0.8407118055555556,
+  "testcal/plasma_noise/s5": 0.8068576388888888,
+  "testcal/checkerboard_cutout/s1": 0.8348524305555556,
+  "testcal/checkerboard_cutout/s2": 0.806640625,
+  "testcal/checkerboard_cutout/s3": 0.7367621527777778,
+  "testcal/checkerboard_cutout/s4": 0.5902777777777778,
+  "testcal/checkerboard_cutout/s5": 0.2339409722222222,
+  "testcal/single_freq_grating/s1": 0.4774305555555556,
+  "testcal/single_freq_grating/s2": 0.263671875,
+  "testcal/single_freq_grating/s3": 0.154296875,
+  "testcal/single_freq_grating/s4": 0.09309895833333333,
+  "testcal/single_freq_grating/s5": 0.055989583333333336,
+  "testcal/concentric_sine/s1": 0.4895833333333333,
+  "testcal/concentric_sine/s2": 0.2966579861111111,
+  "testcal/concentric_sine/s3": 0.1857638888888889,
+  "testcal/concentric_sine/s4": 0.0993923611111111,
+  "testcal/concentric_sine/s5": 0.052083333333333336,
+  "testcal/sparkles/s1": 0.830078125,
+  "testcal/sparkles/s2": 0.7491319444444444,
+  "testcal/sparkles/s3": 0.5787760416666666,
+  "testcal/sparkles/s4": 0.404296875,
+  "testcal/sparkles/s5": 0.22526041666666666,
+  "testcal/inverse_sparkles/s1": 0.8168402777777778,
+  "testcal/inverse_sparkles/s2": 0.6983506944444444,
+  "testcal/inverse_sparkles/s3": 0.5227864583333334,
+  "testcal/inverse_sparkles/s4": 0.33984375,
+  "testcal/inverse_sparkles/s5": 0.2026909722222222,
+  "testcal/brownish_noise/s1": 0.5397135416666666,
+  "testcal/brownish_noise/s2": 0.2903645833333333,
+  "testcal/brownish_noise/s3": 0.1401909722222222,
+  "testcal/brownish_noise/s4": 0.06770833333333333,
+  "testcal/brownish_noise/s5": 0.025390625,
+  "testcal/posterize/s1": 0.8226996527777778,
+  "testcal/posterize/s2": 0.697265625,
+  "testcal/posterize/s3": 0.6727430555555556,
+  "testcal/posterize/s4": 0.24674479166666666,
+  "testcal/posterize/s5": 0.2013888888888889
+ },
+ "summary": {},
+ "timing": {
+  "testcal/speckle_noise/s1": {
+   "secs": 17.608227491378784,
+   "images": 4608
+  },
+  "testcal/speckle_noise/s2": {
+   "secs": 5.260790586471558,
+   "images": 4608
+  },
+  "testcal/speckle_noise/s3": {
+   "secs": 5.253768682479858,
+   "images": 4608
+  },
+  "testcal/speckle_noise/s4": {
+   "secs": 5.249644756317139,
+   "images": 4608
+  },
+  "testcal/speckle_noise/s5": {
+   "secs": 5.261339426040649,
+   "images": 4608
+  },
+  "testcal/gaussian_blur/s1": {
+   "secs": 5.348682880401611,
+   "images": 4608
+  },
+  "testcal/gaussian_blur/s2": {
+   "secs": 5.220694065093994,
+   "images": 4608
+  },
+  "testcal/gaussian_blur/s3": {
+   "secs": 5.218257427215576,
+   "images": 4608
+  },
+  "testcal/gaussian_blur/s4": {
+   "secs": 5.222241163253784,
+   "images": 4608
+  },
+  "testcal/gaussian_blur/s5": {
+   "secs": 5.230764150619507,
+   "images": 4608
+  },
+  "testcal/spatter/s1": {
+   "secs": 7.41657280921936,
+   "images": 4608
+  },
+  "testcal/spatter/s2": {
+   "secs": 7.326866388320923,
+   "images": 4608
+  },
+  "testcal/spatter/s3": {
+   "secs": 7.329346179962158,
+   "images": 4608
+  },
+  "testcal/spatter/s4": {
+   "secs": 6.916101932525635,
+   "images": 4608
+  },
+  "testcal/spatter/s5": {
+   "secs": 6.814377307891846,
+   "images": 4608
+  },
+  "testcal/saturate/s1": {
+   "secs": 5.7690722942352295,
+   "images": 4608
+  },
+  "testcal/saturate/s2": {
+   "secs": 5.414236545562744,
+   "images": 4608
+  },
+  "testcal/saturate/s3": {
+   "secs": 5.4174511432647705,
+   "images": 4608
+  },
+  "testcal/saturate/s4": {
+   "secs": 5.412138938903809,
+   "images": 4608
+  },
+  "testcal/saturate/s5": {
+   "secs": 5.414787292480469,
+   "images": 4608
+  },
+  "testcal/plasma_noise/s1": {
+   "secs": 27.219470739364624,
+   "images": 4608
+  },
+  "testcal/plasma_noise/s2": {
+   "secs": 26.522024154663086,
+   "images": 4608
+  },
+  "testcal/plasma_noise/s3": {
+   "secs": 26.31069326400757,
+   "images": 4608
+  },
+  "testcal/plasma_noise/s4": {
+   "secs": 26.80500888824463,
+   "images": 4608
+  },
+  "testcal/plasma_noise/s5": {
+   "secs": 26.54262900352478,
+   "images": 4608
+  },
+  "testcal/checkerboard_cutout/s1": {
+   "secs": 7.457266807556152,
+   "images": 4608
+  },
+  "testcal/checkerboard_cutout/s2": {
+   "secs": 6.949287414550781,
+   "images": 4608
+  },
+  "testcal/checkerboard_cutout/s3": {
+   "secs": 6.945070028305054,
+   "images": 4608
+  },
+  "testcal/checkerboard_cutout/s4": {
+   "secs": 6.952135801315308,
+   "images": 4608
+  },
+  "testcal/checkerboard_cutout/s5": {
+   "secs": 7.0156800746917725,
+   "images": 4608
+  },
+  "testcal/single_freq_grating/s1": {
+   "secs": 5.9914631843566895,
+   "images": 4608
+  },
+  "testcal/single_freq_grating/s2": {
+   "secs": 5.906630277633667,
+   "images": 4608
+  },
+  "testcal/single_freq_grating/s3": {
+   "secs": 5.912803411483765,
+   "images": 4608
+  },
+  "testcal/single_freq_grating/s4": {
+   "secs": 5.911327123641968,
+   "images": 4608
+  },
+  "testcal/single_freq_grating/s5": {
+   "secs": 5.909999132156372,
+   "images": 4608
+  },
+  "testcal/concentric_sine/s1": {
+   "secs": 6.584360361099243,
+   "images": 4608
+  },
+  "testcal/concentric_sine/s2": {
+   "secs": 6.119852781295776,
+   "images": 4608
+  },
+  "testcal/concentric_sine/s3": {
+   "secs": 6.130213260650635,
+   "images": 4608
+  },
+  "testcal/concentric_sine/s4": {
+   "secs": 6.126823902130127,
+   "images": 4608
+  },
+  "testcal/concentric_sine/s5": {
+   "secs": 6.12675142288208,
+   "images": 4608
+  },
+  "testcal/sparkles/s1": {
+   "secs": 8.26240587234497,
+   "images": 4608
+  },
+  "testcal/sparkles/s2": {
+   "secs": 11.143990993499756,
+   "images": 4608
+  },
+  "testcal/sparkles/s3": {
+   "secs": 15.409865856170654,
+   "images": 4608
+  },
+  "testcal/sparkles/s4": {
+   "secs": 21.03278398513794,
+   "images": 4608
+  },
+  "testcal/sparkles/s5": {
+   "secs": 28.16958522796631,
+   "images": 4608
+  },
+  "testcal/inverse_sparkles/s1": {
+   "secs": 7.214765548706055,
+   "images": 4608
+  },
+  "testcal/inverse_sparkles/s2": {
+   "secs": 7.914364814758301,
+   "images": 4608
+  },
+  "testcal/inverse_sparkles/s3": {
+   "secs": 8.959372282028198,
+   "images": 4608
+  },
+  "testcal/inverse_sparkles/s4": {
+   "secs": 10.399168491363525,
+   "images": 4608
+  },
+  "testcal/inverse_sparkles/s5": {
+   "secs": 11.849974870681763,
+   "images": 4608
+  },
+  "testcal/brownish_noise/s1": {
+   "secs": 8.79787564277649,
+   "images": 4608
+  },
+  "testcal/brownish_noise/s2": {
+   "secs": 6.386836767196655,
+   "images": 4608
+  },
+  "testcal/brownish_noise/s3": {
+   "secs": 6.381281137466431,
+   "images": 4608
+  },
+  "testcal/brownish_noise/s4": {
+   "secs": 6.388709783554077,
+   "images": 4608
+  },
+  "testcal/brownish_noise/s5": {
+   "secs": 6.384591341018677,
+   "images": 4608
+  },
+  "testcal/posterize/s1": {
+   "secs": 5.901250839233398,
+   "images": 4608
+  },
+  "testcal/posterize/s2": {
+   "secs": 5.908078908920288,
+   "images": 4608
+  },
+  "testcal/posterize/s3": {
+   "secs": 5.895614385604858,
+   "images": 4608
+  },
+  "testcal/posterize/s4": {
+   "secs": 5.881143093109131,
+   "images": 4608
+  },
+  "testcal/posterize/s5": {
+   "secs": 5.888824224472046,
+   "images": 4608
+  }
+ },
+ "runtime_s": 553.9060266017914
+}

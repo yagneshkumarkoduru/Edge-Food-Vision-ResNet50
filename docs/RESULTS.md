@@ -1,5 +1,7 @@
 > **Withdrawn content (2026-12-02):** this draft predates the measurements. Its C-TTA "coverage restored" figures came from a sign bug and are withdrawn; the C-TTA update is published ACI-style quantile tracking, not a contribution of this project. Measured results and the current method status are in EVIDENCE.md (sections 7 to 9).
 
+> **Provenance note (2026-12-21):** the 10-class tables below have no stored artifact, log or notebook output in this repository (the notebook has no saved outputs), so they are unverified and are not evidence. The measured Food-101 and Food-101-C results are in EVIDENCE.md and docs/WHITEPAPER.md.
+
 # Experimental Results: 10-Class Fine-Grained Food Recognition
 
 ## 1. Overall Performance Summary

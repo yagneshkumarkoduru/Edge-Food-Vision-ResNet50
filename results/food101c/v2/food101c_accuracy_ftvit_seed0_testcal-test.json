@@ -1,0 +1,724 @@
+{
+ "experiment": "food101c_accuracy_ftvit_seed0",
+ "tag": "MEASURED",
+ "command": "python src/food101c/make_logits.py --ckpt ftvit_seed0 --seeds 0 --splits testcal test",
+ "environment": {
+  "python": "3.13.18",
+  "numpy": "2.3.5",
+  "torch": "2.12.1+cu130",
+  "torchvision": "0.27.1+cu130",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "cpu": "x86_64",
+  "cpu_threads": 2,
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "date_utc": "2026-12-02T16:28:25+00:00",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive food-101.tar.gz from data.vision.ee.ethz.ch, Content-Length 4996278331, Last-Modified 2014-07-09"
+ },
+ "base_seed": 0,
+ "checkpoint": "ftvit_seed0",
+ "stream_seeds": [
+  0
+ ],
+ "note": "clean rows: whole split; corrupted rows: union of the stream images of the given seeds",
+ "top1": {
+  "testcal/speckle_noise/s1": 0.62734375,
+  "testcal/speckle_noise/s2": 0.5765625,
+  "testcal/speckle_noise/s3": 0.396484375,
+  "testcal/speckle_noise/s4": 0.3203125,
+  "testcal/speckle_noise/s5": 0.237109375,
+  "testcal/gaussian_blur/s1": 0.745703125,
+  "testcal/gaussian_blur/s2": 0.685546875,
+  "testcal/gaussian_blur/s3": 0.58515625,
+  "testcal/gaussian_blur/s4": 0.49296875,
+  "testcal/gaussian_blur/s5": 0.3078125,
+  "testcal/spatter/s1": 0.75234375,
+  "testcal/spatter/s2": 0.653515625,
+  "testcal/spatter/s3": 0.508203125,
+  "testcal/spatter/s4": 0.521875,
+  "testcal/spatter/s5": 0.407421875,
+  "testcal/saturate/s1": 0.595703125,
+  "testcal/saturate/s2": 0.428125,
+  "testcal/saturate/s3": 0.683203125,
+  "testcal/saturate/s4": 0.552734375,
+  "testcal/saturate/s5": 0.49921875,
+  "testcal/plasma_noise/s1": 0.763671875,
+  "testcal/plasma_noise/s2": 0.748046875,
+  "testcal/plasma_noise/s3": 0.74140625,
+  "testcal/plasma_noise/s4": 0.72578125,
+  "testcal/plasma_noise/s5": 0.678515625,
+  "testcal/checkerboard_cutout/s1": 0.74453125,
+  "testcal/checkerboard_cutout/s2": 0.71953125,
+  "testcal/checkerboard_cutout/s3": 0.651953125,
+  "testcal/checkerboard_cutout/s4": 0.56328125,
+  "testcal/checkerboard_cutout/s5": 0.31640625,
+  "testcal/single_freq_grating/s1": 0.619921875,
+  "testcal/single_freq_grating/s2": 0.490234375,
+  "testcal/single_freq_grating/s3": 0.378125,
+  "testcal/single_freq_grating/s4": 0.259375,
+  "testcal/single_freq_grating/s5": 0.133203125,
+  "testcal/concentric_sine/s1": 0.55546875,
+  "testcal/concentric_sine/s2": 0.376171875,
+  "testcal/concentric_sine/s3": 0.23828125,
+  "testcal/concentric_sine/s4": 0.11796875,
+  "testcal/concentric_sine/s5": 0.06328125,
+  "testcal/sparkles/s1": 0.7375,
+  "testcal/sparkles/s2": 0.71640625,
+  "testcal/sparkles/s3": 0.66796875,
+  "testcal/sparkles/s4": 0.5640625,
+  "testcal/sparkles/s5": 0.423046875,
+  "testcal/inverse_sparkles/s1": 0.71796875,
+  "testcal/inverse_sparkles/s2": 0.6671875,
+  "testcal/inverse_sparkles/s3": 0.5984375,
+  "testcal/inverse_sparkles/s4": 0.49765625,
+  "testcal/inverse_sparkles/s5": 0.37734375,
+  "testcal/brownish_noise/s1": 0.581640625,
+  "testcal/brownish_noise/s2": 0.388671875,
+  "testcal/brownish_noise/s3": 0.20234375,
+  "testcal/brownish_noise/s4": 0.090234375,
+  "testcal/brownish_noise/s5": 0.03515625,
+  "testcal/posterize/s1": 0.748046875,
+  "testcal/posterize/s2": 0.625390625,
+  "testcal/posterize/s3": 0.6609375,
+  "testcal/posterize/s4": 0.303125,
+  "testcal/posterize/s5": 0.35625,
+  "test/clean/s0": 0.7662178217821782,
+  "test/gaussian_noise/s1": 0.6376953125,
+  "test/gaussian_noise/s2": 0.5490234375,
+  "test/gaussian_noise/s3": 0.42734375,
+  "test/gaussian_noise/s4": 0.278125,
+  "test/gaussian_noise/s5": 0.1296875,
+  "test/shot_noise/s1": 0.616015625,
+  "test/shot_noise/s2": 0.508984375,
+  "test/shot_noise/s3": 0.378515625,
+  "test/shot_noise/s4": 0.215625,
+  "test/shot_noise/s5": 0.1318359375,
+  "test/impulse_noise/s1": 0.5798828125,
+  "test/impulse_noise/s2": 0.4828125,
+  "test/impulse_noise/s3": 0.40234375,
+  "test/impulse_noise/s4": 0.2484375,
+  "test/impulse_noise/s5": 0.128125,
+  "test/defocus_blur/s1": 0.69375,
+  "test/defocus_blur/s2": 0.646875,
+  "test/defocus_blur/s3": 0.5341796875,
+  "test/defocus_blur/s4": 0.4388671875,
+  "test/defocus_blur/s5": 0.33203125,
+  "test/glass_blur/s1": 0.66640625,
+  "test/glass_blur/s2": 0.57890625,
+  "test/glass_blur/s3": 0.3482421875,
+  "test/glass_blur/s4": 0.2849609375,
+  "test/glass_blur/s5": 0.2513671875,
+  "test/motion_blur/s1": 0.723046875,
+  "test/motion_blur/s2": 0.6626953125,
+  "test/motion_blur/s3": 0.5611328125,
+  "test/motion_blur/s4": 0.4015625,
+  "test/motion_blur/s5": 0.311328125,
+  "test/zoom_blur/s1": 0.501953125,
+  "test/zoom_blur/s2": 0.364453125,
+  "test/zoom_blur/s3": 0.264453125,
+  "test/zoom_blur/s4": 0.205078125,
+  "test/zoom_blur/s5": 0.15,
+  "test/snow/s1": 0.5341796875,
+  "test/snow/s2": 0.3845703125,
+  "test/snow/s3": 0.3955078125,
+  "test/snow/s4": 0.2919921875,
+  "test/snow/s5": 0.2130859375,
+  "test/frost/s1": 0.7025390625,
+  "test/frost/s2": 0.6525390625,
+  "test/frost/s3": 0.6130859375,
+  "test/frost/s4": 0.6068359375,
+  "test/frost/s5": 0.57890625,
+  "test/fog/s1": 0.6845703125,
+  "test/fog/s2": 0.6484375,
+  "test/fog/s3": 0.598828125,
+  "test/fog/s4": 0.5640625,
+  "test/fog/s5": 0.4474609375,
+  "test/brightness/s1": 0.755859375,
+  "test/brightness/s2": 0.7392578125,
+  "test/brightness/s3": 0.7072265625,
+  "test/brightness/s4": 0.66953125,
+  "test/brightness/s5": 0.6103515625,
+  "test/contrast/s1": 0.7416015625,
+  "test/contrast/s2": 0.7294921875,
+  "test/contrast/s3": 0.6900390625,
+  "test/contrast/s4": 0.525390625,
+  "test/contrast/s5": 0.2421875,
+  "test/elastic_transform/s1": 0.726171875,
+  "test/elastic_transform/s2": 0.56953125,
+  "test/elastic_transform/s3": 0.7025390625,
+  "test/elastic_transform/s4": 0.619921875,
+  "test/elastic_transform/s5": 0.4123046875,
+  "test/pixelate/s1": 0.689453125,
+  "test/pixelate/s2": 0.67890625,
+  "test/pixelate/s3": 0.5791015625,
+  "test/pixelate/s4": 0.4037109375,
+  "test/pixelate/s5": 0.213671875,
+  "test/jpeg_compression/s1": 0.6640625,
+  "test/jpeg_compression/s2": 0.608984375,
+  "test/jpeg_compression/s3": 0.567578125,
+  "test/jpeg_compression/s4": 0.444921875,
+  "test/jpeg_compression/s5": 0.270703125
+ },
+ "summary": {
+  "test": {
+   "clean_top1": 0.7662178217821782,
+   "mean_corrupted_top1": 0.49486458333333333,
+   "per_severity_top1": {
+    "1": 0.6611458333333332,
+    "2": 0.5870312500000001,
+    "3": 0.5180078124999999,
+    "4": 0.41326822916666667,
+    "5": 0.29486979166666666
+   }
+  }
+ },
+ "timing": {
+  "testcal/speckle_noise/s1": {
+   "secs": 8.433049440383911,
+   "images": 2560
+  },
+  "testcal/speckle_noise/s2": {
+   "secs": 6.993714332580566,
+   "images": 2560
+  },
+  "testcal/speckle_noise/s3": {
+   "secs": 6.9803667068481445,
+   "images": 2560
+  },
+  "testcal/speckle_noise/s4": {
+   "secs": 6.988000869750977,
+   "images": 2560
+  },
+  "testcal/speckle_noise/s5": {
+   "secs": 6.976917743682861,
+   "images": 2560
+  },
+  "testcal/gaussian_blur/s1": {
+   "secs": 6.9828057289123535,
+   "images": 2560
+  },
+  "testcal/gaussian_blur/s2": {
+   "secs": 6.984461069107056,
+   "images": 2560
+  },
+  "testcal/gaussian_blur/s3": {
+   "secs": 7.0069191455841064,
+   "images": 2560
+  },
+  "testcal/gaussian_blur/s4": {
+   "secs": 7.0014660358428955,
+   "images": 2560
+  },
+  "testcal/gaussian_blur/s5": {
+   "secs": 6.979254245758057,
+   "images": 2560
+  },
+  "testcal/spatter/s1": {
+   "secs": 8.098506450653076,
+   "images": 2560
+  },
+  "testcal/spatter/s2": {
+   "secs": 8.083725690841675,
+   "images": 2560
+  },
+  "testcal/spatter/s3": {
+   "secs": 8.078576803207397,
+   "images": 2560
+  },
+  "testcal/spatter/s4": {
+   "secs": 7.794107675552368,
+   "images": 2560
+  },
+  "testcal/spatter/s5": {
+   "secs": 7.8067779541015625,
+   "images": 2560
+  },
+  "testcal/saturate/s1": {
+   "secs": 7.063589572906494,
+   "images": 2560
+  },
+  "testcal/saturate/s2": {
+   "secs": 7.0273144245147705,
+   "images": 2560
+  },
+  "testcal/saturate/s3": {
+   "secs": 7.0301513671875,
+   "images": 2560
+  },
+  "testcal/saturate/s4": {
+   "secs": 7.048184871673584,
+   "images": 2560
+  },
+  "testcal/saturate/s5": {
+   "secs": 7.020585536956787,
+   "images": 2560
+  },
+  "testcal/plasma_noise/s1": {
+   "secs": 19.33402442932129,
+   "images": 2560
+  },
+  "testcal/plasma_noise/s2": {
+   "secs": 18.968262434005737,
+   "images": 2560
+  },
+  "testcal/plasma_noise/s3": {
+   "secs": 19.036291360855103,
+   "images": 2560
+  },
+  "testcal/plasma_noise/s4": {
+   "secs": 18.824361085891724,
+   "images": 2560
+  },
+  "testcal/plasma_noise/s5": {
+   "secs": 18.785914659500122,
+   "images": 2560
+  },
+  "testcal/checkerboard_cutout/s1": {
+   "secs": 7.871395826339722,
+   "images": 2560
+  },
+  "testcal/checkerboard_cutout/s2": {
+   "secs": 7.781789064407349,
+   "images": 2560
+  },
+  "testcal/checkerboard_cutout/s3": {
+   "secs": 7.7844557762146,
+   "images": 2560
+  },
+  "testcal/checkerboard_cutout/s4": {
+   "secs": 7.799164533615112,
+   "images": 2560
+  },
+  "testcal/checkerboard_cutout/s5": {
+   "secs": 7.848599910736084,
+   "images": 2560
+  },
+  "testcal/single_freq_grating/s1": {
+   "secs": 7.2690041065216064,
+   "images": 2560
+  },
+  "testcal/single_freq_grating/s2": {
+   "secs": 7.261577129364014,
+   "images": 2560
+  },
+  "testcal/single_freq_grating/s3": {
+   "secs": 7.258330345153809,
+   "images": 2560
+  },
+  "testcal/single_freq_grating/s4": {
+   "secs": 7.261833190917969,
+   "images": 2560
+  },
+  "testcal/single_freq_grating/s5": {
+   "secs": 7.245486497879028,
+   "images": 2560
+  },
+  "testcal/concentric_sine/s1": {
+   "secs": 7.498422861099243,
+   "images": 2560
+  },
+  "testcal/concentric_sine/s2": {
+   "secs": 7.404407501220703,
+   "images": 2560
+  },
+  "testcal/concentric_sine/s3": {
+   "secs": 7.389723539352417,
+   "images": 2560
+  },
+  "testcal/concentric_sine/s4": {
+   "secs": 7.435477018356323,
+   "images": 2560
+  },
+  "testcal/concentric_sine/s5": {
+   "secs": 7.385406494140625,
+   "images": 2560
+  },
+  "testcal/sparkles/s1": {
+   "secs": 8.780759572982788,
+   "images": 2560
+  },
+  "testcal/sparkles/s2": {
+   "secs": 10.312053203582764,
+   "images": 2560
+  },
+  "testcal/sparkles/s3": {
+   "secs": 12.782923460006714,
+   "images": 2560
+  },
+  "testcal/sparkles/s4": {
+   "secs": 16.158657789230347,
+   "images": 2560
+  },
+  "testcal/sparkles/s5": {
+   "secs": 19.924360036849976,
+   "images": 2560
+  },
+  "testcal/inverse_sparkles/s1": {
+   "secs": 8.134703636169434,
+   "images": 2560
+  },
+  "testcal/inverse_sparkles/s2": {
+   "secs": 8.543156147003174,
+   "images": 2560
+  },
+  "testcal/inverse_sparkles/s3": {
+   "secs": 9.114112854003906,
+   "images": 2560
+  },
+  "testcal/inverse_sparkles/s4": {
+   "secs": 9.922622919082642,
+   "images": 2560
+  },
+  "testcal/inverse_sparkles/s5": {
+   "secs": 10.654494762420654,
+   "images": 2560
+  },
+  "testcal/brownish_noise/s1": {
+   "secs": 7.926826477050781,
+   "images": 2560
+  },
+  "testcal/brownish_noise/s2": {
+   "secs": 7.553526401519775,
+   "images": 2560
+  },
+  "testcal/brownish_noise/s3": {
+   "secs": 7.562769889831543,
+   "images": 2560
+  },
+  "testcal/brownish_noise/s4": {
+   "secs": 7.591049432754517,
+   "images": 2560
+  },
+  "testcal/brownish_noise/s5": {
+   "secs": 7.563791275024414,
+   "images": 2560
+  },
+  "testcal/posterize/s1": {
+   "secs": 7.262689590454102,
+   "images": 2560
+  },
+  "testcal/posterize/s2": {
+   "secs": 7.264967679977417,
+   "images": 2560
+  },
+  "testcal/posterize/s3": {
+   "secs": 7.270651817321777,
+   "images": 2560
+  },
+  "testcal/posterize/s4": {
+   "secs": 7.2734596729278564,
+   "images": 2560
+  },
+  "testcal/posterize/s5": {
+   "secs": 7.267728328704834,
+   "images": 2560
+  },
+  "test/clean/s0": {
+   "secs": 67.4513611793518,
+   "images": 25250
+  },
+  "test/gaussian_noise/s1": {
+   "secs": 14.222394943237305,
+   "images": 5120
+  },
+  "test/gaussian_noise/s2": {
+   "secs": 13.985105037689209,
+   "images": 5120
+  },
+  "test/gaussian_noise/s3": {
+   "secs": 13.963468790054321,
+   "images": 5120
+  },
+  "test/gaussian_noise/s4": {
+   "secs": 13.989124059677124,
+   "images": 5120
+  },
+  "test/gaussian_noise/s5": {
+   "secs": 13.982755899429321,
+   "images": 5120
+  },
+  "test/shot_noise/s1": {
+   "secs": 14.334654331207275,
+   "images": 5120
+  },
+  "test/shot_noise/s2": {
+   "secs": 14.011059522628784,
+   "images": 5120
+  },
+  "test/shot_noise/s3": {
+   "secs": 14.035064697265625,
+   "images": 5120
+  },
+  "test/shot_noise/s4": {
+   "secs": 14.01620888710022,
+   "images": 5120
+  },
+  "test/shot_noise/s5": {
+   "secs": 13.975001573562622,
+   "images": 5120
+  },
+  "test/impulse_noise/s1": {
+   "secs": 14.074417352676392,
+   "images": 5120
+  },
+  "test/impulse_noise/s2": {
+   "secs": 13.999815225601196,
+   "images": 5120
+  },
+  "test/impulse_noise/s3": {
+   "secs": 14.028611660003662,
+   "images": 5120
+  },
+  "test/impulse_noise/s4": {
+   "secs": 14.014650821685791,
+   "images": 5120
+  },
+  "test/impulse_noise/s5": {
+   "secs": 14.006935834884644,
+   "images": 5120
+  },
+  "test/defocus_blur/s1": {
+   "secs": 14.624147415161133,
+   "images": 5120
+  },
+  "test/defocus_blur/s2": {
+   "secs": 14.558678388595581,
+   "images": 5120
+  },
+  "test/defocus_blur/s3": {
+   "secs": 14.553767204284668,
+   "images": 5120
+  },
+  "test/defocus_blur/s4": {
+   "secs": 14.5372314453125,
+   "images": 5120
+  },
+  "test/defocus_blur/s5": {
+   "secs": 14.970959186553955,
+   "images": 5120
+  },
+  "test/glass_blur/s1": {
+   "secs": 16.0836181640625,
+   "images": 5120
+  },
+  "test/glass_blur/s2": {
+   "secs": 15.138084411621094,
+   "images": 5120
+  },
+  "test/glass_blur/s3": {
+   "secs": 17.109934329986572,
+   "images": 5120
+  },
+  "test/glass_blur/s4": {
+   "secs": 16.054696321487427,
+   "images": 5120
+  },
+  "test/glass_blur/s5": {
+   "secs": 16.05431604385376,
+   "images": 5120
+  },
+  "test/motion_blur/s1": {
+   "secs": 18.421316146850586,
+   "images": 5120
+  },
+  "test/motion_blur/s2": {
+   "secs": 19.95269465446472,
+   "images": 5120
+  },
+  "test/motion_blur/s3": {
+   "secs": 19.929344654083252,
+   "images": 5120
+  },
+  "test/motion_blur/s4": {
+   "secs": 19.915997743606567,
+   "images": 5120
+  },
+  "test/motion_blur/s5": {
+   "secs": 21.565019845962524,
+   "images": 5120
+  },
+  "test/zoom_blur/s1": {
+   "secs": 14.913570404052734,
+   "images": 5120
+  },
+  "test/zoom_blur/s2": {
+   "secs": 15.178464651107788,
+   "images": 5120
+  },
+  "test/zoom_blur/s3": {
+   "secs": 14.709792375564575,
+   "images": 5120
+  },
+  "test/zoom_blur/s4": {
+   "secs": 15.007462978363037,
+   "images": 5120
+  },
+  "test/zoom_blur/s5": {
+   "secs": 14.643884420394897,
+   "images": 5120
+  },
+  "test/snow/s1": {
+   "secs": 20.863149881362915,
+   "images": 5120
+  },
+  "test/snow/s2": {
+   "secs": 21.44575309753418,
+   "images": 5120
+  },
+  "test/snow/s3": {
+   "secs": 21.46321702003479,
+   "images": 5120
+  },
+  "test/snow/s4": {
+   "secs": 21.446901321411133,
+   "images": 5120
+  },
+  "test/snow/s5": {
+   "secs": 21.453725814819336,
+   "images": 5120
+  },
+  "test/frost/s1": {
+   "secs": 15.324355363845825,
+   "images": 5120
+  },
+  "test/frost/s2": {
+   "secs": 14.250056982040405,
+   "images": 5120
+  },
+  "test/frost/s3": {
+   "secs": 14.251703262329102,
+   "images": 5120
+  },
+  "test/frost/s4": {
+   "secs": 14.292988061904907,
+   "images": 5120
+  },
+  "test/frost/s5": {
+   "secs": 14.341173887252808,
+   "images": 5120
+  },
+  "test/fog/s1": {
+   "secs": 26.059083223342896,
+   "images": 5120
+  },
+  "test/fog/s2": {
+   "secs": 26.085588455200195,
+   "images": 5120
+  },
+  "test/fog/s3": {
+   "secs": 25.927248001098633,
+   "images": 5120
+  },
+  "test/fog/s4": {
+   "secs": 26.115846633911133,
+   "images": 5120
+  },
+  "test/fog/s5": {
+   "secs": 25.985538005828857,
+   "images": 5120
+  },
+  "test/brightness/s1": {
+   "secs": 13.81750202178955,
+   "images": 5120
+  },
+  "test/brightness/s2": {
+   "secs": 13.891345977783203,
+   "images": 5120
+  },
+  "test/brightness/s3": {
+   "secs": 13.93404221534729,
+   "images": 5120
+  },
+  "test/brightness/s4": {
+   "secs": 13.940727949142456,
+   "images": 5120
+  },
+  "test/brightness/s5": {
+   "secs": 13.962335586547852,
+   "images": 5120
+  },
+  "test/contrast/s1": {
+   "secs": 13.916648387908936,
+   "images": 5120
+  },
+  "test/contrast/s2": {
+   "secs": 13.969386100769043,
+   "images": 5120
+  },
+  "test/contrast/s3": {
+   "secs": 13.94574761390686,
+   "images": 5120
+  },
+  "test/contrast/s4": {
+   "secs": 13.912151336669922,
+   "images": 5120
+  },
+  "test/contrast/s5": {
+   "secs": 13.900550127029419,
+   "images": 5120
+  },
+  "test/elastic_transform/s1": {
+   "secs": 18.61115264892578,
+   "images": 5120
+  },
+  "test/elastic_transform/s2": {
+   "secs": 18.596118450164795,
+   "images": 5120
+  },
+  "test/elastic_transform/s3": {
+   "secs": 18.52310848236084,
+   "images": 5120
+  },
+  "test/elastic_transform/s4": {
+   "secs": 18.57421588897705,
+   "images": 5120
+  },
+  "test/elastic_transform/s5": {
+   "secs": 18.431230783462524,
+   "images": 5120
+  },
+  "test/pixelate/s1": {
+   "secs": 13.831318616867065,
+   "images": 5120
+  },
+  "test/pixelate/s2": {
+   "secs": 13.815385341644287,
+   "images": 5120
+  },
+  "test/pixelate/s3": {
+   "secs": 13.832067966461182,
+   "images": 5120
+  },
+  "test/pixelate/s4": {
+   "secs": 13.840335607528687,
+   "images": 5120
+  },
+  "test/pixelate/s5": {
+   "secs": 13.847765445709229,
+   "images": 5120
+  },
+  "test/jpeg_compression/s1": {
+   "secs": 14.748834133148193,
+   "images": 5120
+  },
+  "test/jpeg_compression/s2": {
+   "secs": 14.645988941192627,
+   "images": 5120
+  },
+  "test/jpeg_compression/s3": {
+   "secs": 14.677151679992676,
+   "images": 5120
+  },
+  "test/jpeg_compression/s4": {
+   "secs": 14.744539260864258,
+   "images": 5120
+  },
+  "test/jpeg_compression/s5": {
+   "secs": 14.739096641540527,
+   "images": 5120
+  }
+ },
+ "runtime_s": 1834.9992835521698
+}

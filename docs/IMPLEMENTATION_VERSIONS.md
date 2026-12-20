@@ -13,11 +13,11 @@
 | **Directory** | [`implementations/v1_edge_device_runtime/`](../implementations/v1_edge_device_runtime/) | [`implementations/v2_conformal_risk_calibration/`](../implementations/v2_conformal_risk_calibration/) | [`implementations/v3_dynamic_exit_test_time_adaptation/`](../implementations/v3_dynamic_exit_test_time_adaptation/) |
 | **Target Platform** | Raspberry Pi 4 / Jetson Nano | Embedded Linux CPU / FPGA | Edge Co-Processor / Stream Pipeline |
 | **Implementation Language** | Python / ONNX Runtime | Python / NumPy / SciPy | PyTorch / Streaming Quantile Engine |
-| **Compression Ratio** | 4.0x (Symmetric INT8) | **8.0x (Pruned-Aware INT8)** | 8.0x INT8 + Dynamic Exit |
-| **FLOP Compute Reduction**| 0% (Full backbone) | 50% (Channel pruned) | **49.8% additional reduction** |
-| **Safety Assurance** | Softmax heuristic | **Finite-sample 95% coverage** | **Online Martingale [withdrawn] under drift** |
+| **Compression Ratio** | 4.0x (Symmetric INT8, MODEL) | 8.0x (MODEL target, not measured) | 8.0x (MODEL target, not measured) |
+| **FLOP Compute Reduction**| 0% (Full backbone) | 50% (MODEL target) | [withdrawn literal; measured 16.9-30.6% with MODEL MAC fractions] |
+| **Safety Assurance** | Softmax heuristic | Finite-sample split-CP coverage (exchangeable data only) | [withdrawn] |
 | **Latency Speedup** | 3.19x vs FP32 (MODEL) | 4.71x vs FP32 (MODEL) | **Up to 7.2x on canonical inputs (MODEL)** |
-| **Memory Footprint** | 24.5 MB | **12.2 MB** | 12.8 MB (with early probes) |
+| **Memory Footprint** | 24.5 MB (MODEL; measured full-model INT8 24.3 MB) | 12.2 MB (MODEL target) | 12.8 MB (MODEL target) |
 
 ---
 
@@ -33,8 +33,8 @@ Edge-Food-Vision-ResNet50/
 │   │   ├── conformal_prediction_engine.py       # Split-conformal calibration with finite-sample bounds
 │   │   └── pruning_aware_quantization.py        # PAQ INT8 benchmark generating Pareto curves
 │   └── v3_dynamic_exit_test_time_adaptation/
-│       ├── dynamic_early_exit_resnet50.py       # Entropy-gated early exits saving 49.8% FLOPs
-│       ├── online_conformal_tta_tracker.py      # Martingale-bounded online test-time adaptation
+│       ├── dynamic_early_exit_resnet50.py       # Entropy-gated early exits (FLOP saving not measured on hardware)
+│       ├── online_conformal_tta_tracker.py      # Online quantile tracking (sign-fixed; published ACI-style method)
 │       └── dynamic_exit_benchmark.py            # Tier 3 dynamic exit & C-TTA benchmark runner
 ```
 
