@@ -1,0 +1,122 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\cov}{\mathrm{Cov}}
+\makeatletter
+\newcommand{\tabinput}[1]{\@@input #1.tex }
+\makeatother
+
+\title{Label-Free Conformal Prediction under Image Corruption\\ with a Shift-Family Conformal Margin}
+\author{Yagnesh Kumar Koduru\\Independent Researcher}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Split conformal prediction loses its coverage guarantee when test images are corrupted, and labels are rarely available at deployment to repair it. Label-free methods that rescale or regress the conformal threshold from unlabeled outputs reach the target coverage on average over corruptions, but they miss it on the hardest ones. We propose RTC-FC, a label-free threshold rule built from two parts: a least-squares regressor that maps six statistics of a sliding window of unlabeled softmax outputs to the conformal threshold, and a margin equal to the conformal quantile of leave-one-shift-family-out offsets, computed on labeled synthetic shift families that are disjoint from the test corruptions. If a new corruption family is exchangeable with the training families, the margin guarantees, with probability at least $1-\delta$, that every severity of that family reaches the target coverage. On Food-101-C (15 corruptions at 5 severities, 3 seeds, calibration images disjoint from every evaluation image) with ETA test-time adaptation and a ResNet-50, RTC-FC keeps all 75 conditions at or above 0.90 coverage in every seed (worst condition $0.929\pm0.004$) with mean set size $19.7\pm0.4$. EACP with its exponent tuned under the same budget also covers every condition but needs sets of $23.1\pm1.4$; DCR, CHR$^-$ and SAC-CP average 0.89 to 0.91 coverage but reach 0.90 on only 47 to 66\% of conditions. On a ViT-B/16 that was not used to design the rule, RTC-FC is the only label-free method that covers every condition in every seed ($26.8\pm0.6$, against $31.7\pm0.5$ for QTC, which misses one condition). We also show that matching methods at equal mean coverage is misleading under shift, and compare threshold shapes at matched worst-condition coverage instead.
+\end{abstract}
+
+\section{Introduction}
+
+Conformal prediction turns any classifier into a set-valued predictor with a finite-sample coverage guarantee, provided calibration and test data are exchangeable \citep{vovk2005algorithmic,angelopoulos2023gentle}. A camera that degrades in the field (blur, noise, weather, compression) breaks exchangeability. On our Food-101 model, the split-conformal threshold that covers 90\% of clean images covers 44\% of corrupted ones on average and almost none under severe noise (Table~\ref{tab:src}).
+
+Two families of repairs exist. Online methods such as adaptive conformal inference (ACI) \citep{gibbs2021adaptive,gibbs2024conformal,angelopoulos2023conformal} restore long-run coverage but need the true label after every prediction. Label-free methods instead estimate the shifted threshold from unlabeled outputs: weighted conformal prediction with an estimated density ratio \citep{tibshirani2019conformal}, entropy scaling of the threshold (ECP, and EACP on top of test-time adaptation) \citep{kasa2025adapting}, quantile matching (QTC) and threshold regression from confidence statistics (CHR$^-$, DCR) \citep{yilmaz2022testtime}, and surrogate calibration sets made by corrupting clean data (SAC) \citep{salvador2021frustratingly}. None of these carries a guarantee under an unknown shift, and in our benchmark each of them either misses the target on a sizable fraction of corruption conditions or covers every condition only by producing large sets.
+
+This paper asks a narrow question: can a label-free threshold rule state, and meet, a coverage target on every severity of a new corruption, while keeping sets small? Our answer combines a learned threshold regressor with a margin that is calibrated across shift families rather than across images.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item \textbf{RTC-FC, a shift-family conformal margin for label-free thresholds} (Section~\ref{sec:method}). Each labeled training shift family is held out in turn; the offset its worst severity needs is a nonconformity score at the level of families, and the margin is the conformal quantile of these scores. Proposition~\ref{prop:family} states the resulting family-level guarantee and the assumption it needs. The mechanism (conformal calibration over exchangeable groups) is published \citep{dunn2023distribution,fisch2021fewshot}; its use to set the margin of a label-free threshold under distribution shift is, to our knowledge, new.
+\item \textbf{A clean label-free benchmark under corruption} (Section~\ref{sec:setup}): Food-101-C with the 15 ImageNet-C corruptions at 5 severities, 3 seeds, a calibration pool disjoint from every evaluation image, training shifts disjoint from the test corruptions, and faithful reimplementations of eight published label-free baselines with the same tuning budget.
+\item \textbf{Evidence at matched operating points} (Sections~\ref{sec:results} and~\ref{sec:ablations}). Matching methods at equal mean coverage rewards rules that trade under-coverage on hard conditions for over-coverage on easy ones. We compare threshold shapes at matched worst-condition coverage instead, and report the negative result that our earlier conservative pinball-regression variant (RTC) has a less efficient shape than plain least squares on the ResNet-50 and no better one on the ViT.
+\end{enumerate}
+
+\section{Related work}
+
+\paragraph{Conformal prediction under shift.} Split conformal prediction \citep{vovk2005algorithmic,sadinle2019least,romano2020classification} is valid under exchangeability. Weighted conformal prediction corrects for a known or estimated covariate likelihood ratio \citep{tibshirani2019conformal}, and \citet{barber2023conformal} bound the coverage loss under general non-exchangeability. Label shift admits a separate treatment \citep{podkopaev2021distribution}. Online methods \citep{gibbs2021adaptive,gibbs2024conformal,angelopoulos2023conformal} give long-run guarantees for arbitrary sequences, but need labels. \citet{han2026label} prove that under unrestricted joint shift, label-free rules cannot recover class-conditional thresholds; our guarantee is marginal within a condition and rests on an explicit exchangeability assumption across shift families.
+
+\paragraph{Label-free threshold estimation.} ECP and EACP \citep{kasa2025adapting} scale the threshold by a power $k$ of a batch entropy quantile, the latter on outputs adapted by ETA \citep{niu2022efficient}. \citet{yilmaz2022testtime} predict the target threshold by quantile matching of confidence scores (QTC) and evaluate regression baselines that map confidence statistics of the unlabeled set to the threshold (CHR$^-$, DCR), following accuracy-prediction work \citep{deng2021labels,guillory2021predicting,garg2022leveraging}. The idea of regressing a threshold on unlabeled statistics learned from synthetic shifts is therefore theirs; our regressor uses a different feature set but the same principle. SAC \citep{salvador2021frustratingly} builds labeled surrogate calibration sets by corrupting clean data and selects the surrogate closest to the target. Conformal calibration transfer \citep{doula2026conformal} gives finite-sample guarantees but needs paired source and target observations, which a degrading camera does not provide.
+
+\paragraph{Conformal calibration across tasks or groups.} \citet{dunn2023distribution} give prediction sets for two-layer hierarchical data in which groups are exchangeable, and \citet{fisch2021fewshot} calibrate across exchangeable auxiliary tasks. RTC-FC applies this group-level argument with shift families as the groups and a label-free threshold offset as the score. The leave-one-family-out construction is the jackknife analogue of split calibration \citep{barber2021predictive}.
+
+\paragraph{Test-time adaptation.} Entropy-minimizing adaptation \citep{wang2021tent,niu2022efficient} improves accuracy under corruption but leaves the conformal threshold miscalibrated; EACP and our ETA experiments use the official ETA settings.
+
+\section{Method}\label{sec:method}
+
+\paragraph{Sets and the oracle threshold.} Let $p(x)\in\Delta^{K-1}$ be the softmax output of a fixed (or test-time adapted) classifier with $K$ classes. We use threshold sets $C_\tau(x)=\{y: p_y(x)\ge\tau\}$ \citep{sadinle2019least} and target coverage $1-\alpha$ with $\alpha=0.1$. The clean split-conformal threshold $\tau_D$ is the $\lfloor (n+1)\alpha\rfloor$-th smallest true-class probability on $n$ labeled clean calibration images. For a condition $c$ (a corruption at a severity) the oracle threshold is $t_c=\mathrm{logit}\,Q_\alpha(\{p_{y_i}(x_i)\}_{i\in c})$, the logit of the $\alpha$-quantile of true-class probabilities under that condition.
+
+\paragraph{Window statistics.} Images arrive in batches of 64. For batch $b$, $\phi_b\in\R^6$ collects statistics of the last $W$ unlabeled outputs: the logit of the mean maximum probability, the mean and 90th percentile of the normalized entropy, the ATC accuracy estimate \citep{garg2022leveraging}, the logit of the smallest threshold whose sets hold $1-\alpha$ of the probability mass on average, and the logit of the 10th percentile of the maximum probability.
+
+\paragraph{Regressor (prior-art principle).} On labeled training conditions we form rows $(\phi_b, t_c)$ for every window that lies inside the shifted part of a training stream, and fit $\beta$ by weighted least squares with equal total weight per condition. The regressor threshold is $\hat\tau_b(m)=\min\{\tau_D,\ \sigma(\tilde\phi_b^\top\beta - m)\}$, where $\tilde\phi_b$ is the standardized feature vector with an intercept, $\sigma$ is the logistic function, and $m$ is a margin in logit units. Lowering the threshold enlarges sets, so coverage is nondecreasing in $m$; the cap at $\tau_D$ prevents sets smaller than split conformal on clean data.
+
+\paragraph{Family-conformal margin (ours).} The training conditions are grouped into $F$ shift families $f=1,\dots,F$, each with severities $s=1,\dots,5$. For each $f$, fit $\beta^{(-f)}$ on all conditions except those of family $f$ and define
+\begin{equation}
+S_f=\max_{s}\ \min\{m\in G:\ \cov_{f,s}(m;\beta^{(-f)})\ge 1-\alpha\},
+\end{equation}
+where $\cov_{f,s}(m;\beta)$ is the empirical coverage on the shifted stream of condition $(f,s)$ with thresholds $\hat\tau_b(m)$ and $G=\{-3,-2.98,\dots,6\}$ is a fixed grid. $S_f$ is the smallest margin that brings every severity of family $f$ to the target. With $k=\lceil (F+1)(1-\delta)\rceil$, the margin is the $k$-th smallest score, $M=S_{(k)}$, and RTC-FC deploys $\hat\tau_b(M)$ with $\beta$ fitted on all $F$ families. No test label is used at any point.
+
+\begin{proposition}\label{prop:family}
+Let $S_{F+1}$ be the score of a new family computed in the same way. If $(S_1,\dots,S_{F+1})$ are exchangeable and $k\le F$, then with probability at least $1-\delta$ over the draw of families, $\cov_{F+1,s}(M)\ge 1-\alpha$ for every severity $s$ of the new family.
+\end{proposition}
+The proof (Appendix~\ref{app:proof}) is the split-conformal rank argument applied to families, plus monotonicity of coverage in $m$.
+
+\begin{remark}
+Two gaps separate the proposition from our experiments, and we state both. (i) The training scores use $\beta^{(-f)}$ fitted on $F-1$ families while the deployed $\beta$ uses $F$, so the scores are jackknife rather than split scores; exchangeability then also needs the regressor to be stable when one family is added \citep{barber2021predictive}. (ii) The ImageNet-C test corruptions were not drawn from the same distribution as our training families, so exchangeability is an assumption, not a fact. The experiments measure how often the guaranteed event occurs on the 15 test families. With $F=12$ and $\delta=0.1$, $k=12$, so $M=\max_f S_f$.
+\end{remark}
+
+\paragraph{What is ours.} The regressor follows the threshold-regression principle of \citet{yilmaz2022testtime}; ETA, EACP and all other baselines are published methods. Our contribution is the family-level score $S_f$, the conformal margin, the guarantee of Proposition~\ref{prop:family} with its stated assumption, and the evaluation at matched worst-condition coverage. An earlier variant of ours (RTC) replaced the margin by a pinball-loss regression whose quantile level was chosen by leave-one-family-out validation; we report it as an ablation.
+
+\section{Experimental setup}\label{sec:setup}
+
+\paragraph{Data.} Food-101 \citep{bossard2014food}: 101 classes, 75,750 training and 25,250 test images, official archive. Food-101-C applies the 15 ImageNet-C test corruptions \citep{hendrycks2019benchmarking} at 5 severities, reimplemented from the ImageNet-C 224-pixel parameter tables with per-image seeds; frost uses procedural textures, glass blur a parallel displacement and JPEG a simulated codec (documented deviations).
+
+\paragraph{Models.} ResNet-50 \citep{he2016deep} from torchvision ImageNet weights (IMAGENET1K\_V2), fully fine-tuned for 10 epochs (SGD with Nesterov momentum, learning rate 0.01, cosine schedule, label smoothing 0.1) on the training split minus 75 images per class: clean test top-1 $86.60\pm0.09\%$ over 3 seeds (the published fine-tuned ResNet-50 reaches 87.8\% \citep{kornblith2019better}). ViT-B/16 \citep{dosovitskiy2021image} from IMAGENET1K\_V1, fine-tuned for 5 epochs: clean test top-1 $76.87\pm0.27\%$, a weaker model kept as a second, independent architecture. ETA \citep{niu2022efficient} runs online in the official forward, adapt, forward order (learning rate 0.00025, batch 64, entropy margin $0.4\ln K$, redundancy margin 0.05; LayerNorm affine parameters for the ViT).
+
+\paragraph{Streams and protocol.} Per seed, a test stream has 1,024 clean images followed by 8,192 corrupted images (4,096 for the ViT), the same images for every condition (paired design); metrics are computed on the corrupted part, giving 75 conditions per seed. All calibration and fitting use a fixed pool of 6,439 clean test images that no evaluation stream of any seed contains (protocol B). Training conditions are 12 shift families at 5 severities applied to pool images: the 4 ImageNet-C validation corruptions (speckle noise, Gaussian blur, spatter, saturate) and 8 in-house families (plasma noise, checkerboard cutout, single-frequency grating, concentric sine, sparkles, inverse sparkles, brownish noise, posterize). The test corruptions never inform any choice; each test stream is scored once. Three seeds (0, 1, 2) each fix the fine-tuning run and the stream order.
+
+\paragraph{Baselines, with the same budget.} Split CP; ECP/EACP with $k=2$ (paper rule; the official-code rule gives identical numbers here) and with $k$ tuned on the training families by the same selection rule used for RTC; weighted CP with a logistic domain classifier on output features; QTC; CHR$^-$ and DCR (4-layer MLPs fitted on the same training rows and window); SAC-CP (SAC's surrogate selection with the split-conformal threshold of the selected surrogate, surrogates being the training conditions); RTC (pinball regression). Label-feedback ACI and DtACI and the per-condition oracle threshold (test labels) are references. Window and selection settings come from leave-one-family-out validation on the training families (Appendix~\ref{app:hyper}).
+
+\paragraph{Compute.} Models, logits and ETA streams come from six g4dn.xlarge (Tesla T4) cloud runs on 2026-12-02 (about 3 GPU hours per seed for the ResNet-50 campaign and 6 for the second campaign; total cloud cost about 14.5 USD). All conformal methods, RTC-FC and every table in this paper run on a CPU from the stored logits.
+
+\section{Results}\label{sec:results}
+
+\input{sec_results}
+
+\section{Ablations and analysis}\label{sec:ablations}
+
+\input{sec_ablations}
+
+\section{Discussion and limitations}
+
+\input{sec_limitations}
+
+\section{Conclusion}
+
+\input{sec_conclusion}
+
+\section*{Data and code availability}
+
+Food-101 is available from its authors (ETH Zurich, archive \texttt{food-101.tar.gz}). Code, per-seed result files and the scripts that produce every table and figure are in the repository \url{https://github.com/yagneshkumarkoduru/Edge-Food-Vision-ResNet50} (branch \texttt{research/food-cp}). Every table and figure is produced from the result files in \texttt{results/food101c/v2\_rescore/} by the command
+\begin{center}\texttt{python -m src.food101c.paper\_tables}\end{center}
+The file \texttt{paper/REPRODUCE.md} lists the commands that regenerate those files from the stored logits and from the raw images.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+
+\section{Proof of Proposition~\ref{prop:family}}\label{app:proof}
+
+\input{sec_appendix}
+
+\end{document}

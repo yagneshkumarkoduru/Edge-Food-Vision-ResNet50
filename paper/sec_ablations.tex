@@ -1,0 +1,37 @@
+\paragraph{Matching at equal mean coverage is misleading under shift (Table~\ref{tab:match}).} A common way to compare set predictors at different coverage is to move each to the same mean coverage and compare set sizes. Under shift this rewards the wrong thing. A constant threshold on ETA outputs, moved down until the mean coverage over the 75 conditions is 0.90, has mean set size $5.99$, smaller than the per-condition oracle ($9.02$), because it over-covers easy conditions and under-covers hard ones; EACP with $k=2$ behaves the same way ($6.00$). When the requirement is that 90\% of conditions, or every condition, reach 0.90, the ordering reverses: the constant threshold cannot reach every condition within the offset range, and EACP needs $16.70$.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Mean set size of five label-free threshold shapes and the oracle on ETA-adapted ResNet-50 outputs when one global logit offset (chosen with test labels) is set to meet three different coverage requirements. n/r: not reachable within offsets $[-3,3]$; ($j$/3): reachable in $j$ seeds.}
+\label{tab:match}
+\begin{tabular}{lccc}
+\toprule
+Threshold shape & Mean cov. $=0.90$ & 90\% of cond. $\ge 0.90$ & All cond. $\ge 0.90$ \\
+\midrule
+\tabinput{tables/matching_r50}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Which threshold shape is most efficient?} At matched worst-condition coverage the least-squares regressor that RTC-FC uses needs mean sets of $13.30\pm1.35$, against $14.10\pm1.13$ for DCR, $15.25$ for SAC-CP, $16.05$ for EACP with tuned $k$ and $16.70$ for EACP with $k=2$ (Table~\ref{tab:eta}, last column). In each seed it is smaller than DCR (by 3 to 8\%) and than EACP with $k=2$ (by 13 to 28\%). The gap to DCR, the strongest prior-art regressor, is within one seed standard deviation, so we do not claim a better shape than DCR; the gain of RTC-FC over prior art comes from where it places its operating point, not from the regressor. The oracle needs $10.05$.
+
+\paragraph{The margin, not the regressor, delivers the coverage (Table~\ref{tab:abl}).} Without the margin the regressor reaches the target on average ($0.903$) but on only $73\pm14\%$ of conditions, and every severity of a test family meets the target for only $31\pm19\%$ of families. With the default margin ($\delta=0.1$, $k=12$) the guaranteed event (every severity of the family at or above 0.90) holds for all 15 test families in every seed on ETA outputs. The margin costs a factor of about 2.1 in set size over the no-margin regressor and about 1.5 over the regressor's own matched worst-condition point ($19.72$ against $13.30$): this is the price of choosing the offset without test labels. Weaker levels trade guarantee strength for size: $\delta=0.3$ ($k=10$) gives sets of $14.15$ with the event holding for $98\pm4\%$ of test families.
+
+\begin{table}[t]
+\centering
+\caption{Margin ablation for RTC-FC on ResNet-50 (3 seeds). The last column is the fraction of the 15 test families for which every severity reaches 0.90, the event Proposition~\ref{prop:family} guarantees with probability $\ge 1-\delta$ under exchangeability.}
+\label{tab:abl}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Variant & Margin (logit) & Mean cov. & Mean set size & Worst cov. & Families covered (\%) \\
+\midrule
+\tabinput{tables/ablation_r50}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Conservative quantile regression is the wrong tool (negative result).} Our earlier variant RTC replaced the margin by a pinball-loss regression with its quantile level selected by leave-one-family-out validation. On the ResNet-50 it covers $99\pm1\%$ of conditions with sets of $17.27$, but its threshold shape is the least efficient of all regressors at matched worst-condition coverage ($18.15$, 32 to 39\% above least squares in each seed); on the ViT the two shapes are equivalent ($24.49$ against $24.62$) and RTC covers only $88\pm9\%$ of conditions. Its level has no stated guarantee. A low quantile level tilts the regression toward the hardest training rows and distorts the slope, whereas a margin shifts a well-estimated mean threshold uniformly.
+
+\paragraph{Near relatives of the test corruptions.} Two training families (speckle noise, Gaussian blur) resemble test corruptions (Gaussian or shot noise, defocus blur). Refitting the pinball regressor without them changes its mean set size on ETA outputs by $+0.8$, $+7.5$ and $+5.7\%$ in the three seeds, with worst-condition coverage within $0.002$; the regressor does not depend on these two families for its coverage. (This check was run for RTC only; for RTC-FC, removing families would also change $F$ and $k$.)

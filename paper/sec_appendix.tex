@@ -1,0 +1,81 @@
+Write $S_1,\dots,S_{F+1}$ for the scores of the $F$ training families and the new family. Under exchangeability, the rank of $S_{F+1}$ among the $F+1$ scores is uniform on $\{1,\dots,F+1\}$ (ties broken uniformly at random), so
+\[
+\Pr\bigl(S_{F+1}\le S_{(k)}\bigr)\ \ge\ \frac{k}{F+1}\ \ge\ 1-\delta ,
+\]
+where $S_{(k)}$ is the $k$-th smallest of $S_1,\dots,S_F$ and $k=\lceil (F+1)(1-\delta)\rceil\le F$ \citep{vovk2005algorithmic,dunn2023distribution}. On this event $M=S_{(k)}\ge S_{F+1}$. By definition of $S_{F+1}$, for every severity $s$ there is $m_s\le S_{F+1}$ with $\cov_{F+1,s}(m_s)\ge 1-\alpha$. The threshold $\hat\tau_b(m)=\min\{\tau_D,\sigma(\tilde\phi_b^\top\beta-m)\}$ is nonincreasing in $m$ for every $b$, so every set $C_{\hat\tau_b(m)}(x)$ grows with $m$ and $\cov_{F+1,s}(m)$ is nondecreasing in $m$. Hence $\cov_{F+1,s}(M)\ge\cov_{F+1,s}(m_s)\ge 1-\alpha$ for every $s$. \hfill$\square$
+
+The statement is about the empirical coverage of the finite evaluation stream of each condition; sampling noise inside a stream is part of the score and needs no separate term. If $S_{F+1}$ exceeds the top of the grid $G$, the score is $+\infty$ and the argument still holds with $M=+\infty$ (sets of all classes).
+
+\section{Hyperparameters}\label{app:hyper}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lp{0.62\linewidth}}
+\toprule
+Setting & Value \\
+\midrule
+Target coverage & $1-\alpha=0.90$ \\
+Batch size (stream and ETA) & 64 \\
+Calibration pool (protocol B) & 6,439 clean test images, disjoint from all evaluation streams \\
+Training streams & 512 clean + 4,096 shifted pool images (2,048 for the ViT) \\
+Test streams & 1,024 clean + 8,192 shifted test images (4,096 for the ViT) \\
+Window $W$ & from $\{256, 512, 1024\}$, the window RTC selected per model, seed and output type \\
+Margin & $\delta=0.1$, $F=12$, so $k=12$; offset grid $-3$ to $6$ in steps of $0.02$ \\
+RTC (ablation) & pinball level from $\{0.01,\dots,0.5\}$ chosen by leave-one-family-out, rule B \\
+EACP, $k$ tuned & $k$ from $\{0.25,\dots,4\}$ chosen on the training families, rule B \\
+CHR$^-$, DCR & 4-layer ReLU MLP, width 64, Adam, 3,000 full-batch steps, weighted MSE \\
+ACI, DtACI (labels) & step size chosen on the training families \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Selection rule B, used for RTC and for EACP with tuned $k$: among candidates whose leave-one-family-out mean coverage is at least 0.90 and whose 10th-percentile condition coverage is at least 0.88, take the one with the smallest mean set size; otherwise the candidate with the largest 10th-percentile coverage. RTC-FC has no tuned parameter besides the window it inherits.
+
+\section{Additional tables}
+
+\begin{table}[h]
+\centering
+\caption{ViT-B/16 without adaptation, protocol B (3 seeds).}
+\label{tab:vitsrc}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Method & Source & Mean cov. & Mean set size & Worst cov. & Cond. $\ge 0.90$ (\%) & Matched worst-cond. size \\
+\midrule
+\tabinput{tables/main_src_vit}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Margin ablation for RTC-FC on ViT-B/16 (3 seeds).}
+\label{tab:ablvit}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Variant & Margin (logit) & Mean cov. & Mean set size & Worst cov. & Families covered (\%) \\
+\midrule
+\tabinput{tables/ablation_vit}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Matching rules on ViT-B/16 with ETA (as Table~\ref{tab:match}).}
+\label{tab:matchvit}
+\begin{tabular}{lccc}
+\toprule
+Threshold shape & Mean cov. $=0.90$ & 90\% of cond. $\ge 0.90$ & All cond. $\ge 0.90$ \\
+\midrule
+\tabinput{tables/matching_vit}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{tables/family}
+
+\paragraph{Reproducibility of the MLP baselines.} The CHR$^-$ and DCR baselines train a small MLP with full-batch Adam; their fits depend on floating-point summation order. Refitting them on a different machine (the CPU re-score used for all tables) changed their mean set size by up to 15\% in two of three seeds relative to the original cloud runs (for example DCR on ETA outputs, seed 1: 10.74 in the cloud run, 9.14 in the re-score). Their worst-condition coverage stays below 0.90 in both (0.81 to 0.85 on ETA outputs). All linear methods, including the regressor of RTC-FC, reproduce the cloud runs to $10^{-8}$.

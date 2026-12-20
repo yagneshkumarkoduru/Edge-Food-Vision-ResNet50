@@ -48,8 +48,8 @@ def load(ckpt):
     B, M, C = {}, {}, {}
     for s in SEEDS:
         B[s] = json.load(open(os.path.join(RES, f"bench_test_{ckpt}_seed{s}_seed{s}_testpool.json")))
-        M[s] = json.load(open(os.path.join(RES, f"meta_margin_{ckpt}_seed{s}_testpool.json")))
-        C[s] = json.load(open(os.path.join(RES, f"curves_{ckpt}_seed{s}_testpool.json")))
+        M[s] = json.load(open(os.path.join(RES, f"meta_margin_{ckpt}_seed{s}_seed{s}_testpool.json")))
+        C[s] = json.load(open(os.path.join(RES, f"curves_{ckpt}_seed{s}_seed{s}_testpool.json")))
     return B, M, C
 
 
@@ -99,11 +99,15 @@ def main_table(ckpt, rows, name, caption_md):
         mt = [matched(C, s, m, "frac1.0") for s in SEEDS]
         cells = [fmt([p[0] for p in pts]), fmt([p[1] for p in pts], 2), fmt([p[2] for p in pts]),
                  fmt([p[3] for p in pts], 0, pct=True), fmt(mt, 2)]
+        if m in ("oracle", "oracle_eta", "aci"):   # held at 0.900 by construction: the >= 0.90 count is uninformative
+            cells[3] = ("--", "--")
         nums[m] = {"mean_coverage": [p[0] for p in pts], "mean_set_size": [p[1] for p in pts],
                    "min_coverage": [p[2] for p in pts], "frac_ge_0.90": [p[3] for p in pts], "matched_worst_size": mt,
                    "matched_q10_size": [matched(C, s, m, "frac0.9") for s in SEEDS],
                    "matched_meancov_size": [matched(C, s, m, "mean_cov_0.90") for s in SEEDS]}
         srctex = src if src.startswith("\\") or src in ("--", "ablation", "reference", "this work") else src
+        if m in ("aci", "oracle_eta") or (m == "oracle" and "aci" not in [r[0] for r in rows]):
+            tex.append("\\midrule")
         tex.append(f"{label} & {srctex} & " + " & ".join(c[0] for c in cells) + " \\\\")
         mdlabel = label.replace("\\textbf{", "**").replace("}", "**").replace("$^-$", "-").replace("$k=2$", "k=2").replace("$k$", "k")
         mdsrc = src.replace("\\citep{", "[").replace("}", "]")
@@ -148,6 +152,41 @@ def matching_table(ckpt, name):
     open(os.path.join(TAB, name + ".md"), "w").write("\n".join(md) + "\n")
 
 
+def family_rows(tag, ckpt):
+    """Worst-severity coverage per test family (seed mean) for RTC-FC and EACP (k=2), ETA logits."""
+    B, M, _ = load(ckpt)
+    fams = sorted(M[0]["kinds"]["eta"]["summary"]["rtc_fc"]["family_min_coverage"])
+    out = {}
+    for f in fams:
+        fc = [M[s]["kinds"]["eta"]["summary"]["rtc_fc"]["family_min_coverage"][f] for s in SEEDS]
+        ea = [min(B[s]["per_condition"][f"{f}/s{v}"]["eacp2"]["coverage"] for v in range(1, 6)) for s in SEEDS]
+        dc = [min(B[s]["per_condition"][f"{f}/s{v}"]["dcr_eta"]["coverage"] for v in range(1, 6)) for s in SEEDS]
+        out[f] = (np.mean(fc), np.min(fc), np.mean(ea), np.mean(dc))
+    return fams, out
+
+
+def family_table(have):
+    rows_r, rows_v = family_rows("r50", "ft"), (family_rows("vit", "ftvit") if "vit" in have else None)
+    fams = rows_r[0]
+    tex = ["\\begin{table}[h]", "\\centering", "\\small",
+           "\\caption{Worst-severity coverage per test corruption family on ETA logits (mean over 3 seeds; "
+           "for RTC-FC also the minimum over seeds). Target 0.90.}", "\\label{tab:family}",
+           "\\begin{tabular}{l" + "cccc" * (2 if rows_v else 1) + "}", "\\toprule",
+           "& \\multicolumn{4}{c}{ResNet-50}" + (" & \\multicolumn{4}{c}{ViT-B/16}" if rows_v else "") + " \\\\",
+           "Family & RTC-FC & min & EACP & DCR" + (" & RTC-FC & min & EACP & DCR" if rows_v else "") + " \\\\", "\\midrule"]
+    md = ["| Family | R50 RTC-FC | R50 RTC-FC min | R50 EACP | R50 DCR" + (" | ViT RTC-FC | ViT RTC-FC min | ViT EACP | ViT DCR" if rows_v else "") + " |",
+          "|---" * (5 + (4 if rows_v else 0)) + "|"]
+    for f in fams:
+        a = rows_r[1][f]
+        cells = [f"{x:.3f}" for x in a] + ([f"{x:.3f}" for x in rows_v[1][f]] if rows_v else [])
+        name = f.replace("_", " ")
+        tex.append(f"{name} & " + " & ".join(cells) + " \\\\")
+        md.append(f"| {name} | " + " | ".join(cells) + " |")
+    tex += ["\\bottomrule", "\\end{tabular}", "\\end{table}"]
+    open(os.path.join(TAB, "family.tex"), "w").write("\n".join(tex) + "\n")
+    open(os.path.join(TAB, "family.md"), "w").write("\n".join(md) + "\n")
+
+
 def frontier_figure(ckpt, tag, title):
     import matplotlib
     matplotlib.use("Agg")
@@ -160,7 +199,7 @@ def frontier_figure(ckpt, tag, title):
     for m, label, col in show:
         fr, sz = [], []
         for s in SEEDS:
-            z = np.load(os.path.join(RES, f"curves_{ckpt}_seed{s}_testpool.npz"))
+            z = np.load(os.path.join(RES, f"curves_{ckpt}_seed{s}_seed{s}_testpool.npz"))
             mi = list(z["methods"]).index(m)
             cov, size = z["curves"][mi, :, :, 0], z["curves"][mi, :, :, 1]
             fr.append((cov >= 0.90).mean(0))
@@ -168,7 +207,7 @@ def frontier_figure(ckpt, tag, title):
         fr, sz = np.mean(fr, 0), np.mean(sz, 0)
         o = np.argsort(sz)
         ax.plot(sz[o], 100 * fr[o], color=col, lw=1.6, ls="--" if m == "oracle_eta" else "-", label=label)
-    for m, mk, label in (("eacp2", "o", None), ("ecp_tuned_eta", "s", "EACP, k tuned (own point)"),
+    for m, mk, label in (("eacp2", "o", "EACP, k=2 (own point)"), ("ecp_tuned_eta", "s", "EACP, k tuned (own point)"),
                          ("RTCFC_eta", "*", "RTC-FC (own point)")):
         p = np.array([own_point(B, M, s, m) for s in SEEDS])
         ax.scatter(p[:, 1].mean(), 100 * p[:, 3].mean(), marker=mk, s=90 if mk == "*" else 40, zorder=5,
@@ -178,8 +217,9 @@ def frontier_figure(ckpt, tag, title):
     ax.set_ylabel("conditions with coverage >= 0.90 (%)")
     ax.set_title(title, fontsize=10)
     ax.set_ylim(-2, 102)
+    ax.set_xlim(3, 100)
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=7, loc="lower right")
+    ax.legend(fontsize=7, loc="center right")
     fig.tight_layout()
     for ext in ("pdf", "png"):
         fig.savefig(os.path.join(FIG, f"frontier_{tag}.{ext}"), dpi=200)
@@ -191,6 +231,8 @@ def main():
     os.makedirs(FIG, exist_ok=True)
     nums = {}
     for ckpt, tag in (("ft", "r50"), ("ftvit", "vit")):
+        if len(glob.glob(os.path.join(RES, f"curves_{ckpt}_seed*_seed*_testpool.json"))) < 3:
+            continue
         if not glob.glob(os.path.join(RES, f"meta_margin_{ckpt}_seed*_testpool.json")):
             continue
         n_eta, B, M, C = main_table(ckpt, ETA_ROWS, f"main_eta_{tag}", f"{tag}, ETA-adapted logits, protocol B, mean +/- sd over 3 seeds")
@@ -207,6 +249,7 @@ def main():
                                         "vit": "ViT-B/16 + ETA, Food-101-C, protocol B"}[tag])
         except ImportError:
             print("matplotlib not available: figure skipped")
+    family_table(nums)
     json.dump(nums, open(os.path.join(TAB, "numbers.json"), "w"), indent=1)
     print("wrote", TAB, FIG)
 

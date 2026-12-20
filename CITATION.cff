@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software or research architecture in your work, please cite it as below."
-title: "Edge-Food-Vision-ResNet50: Online Conformal Test-Time Adaptation and Dynamic Early-Exit Networks for Safe Edge Vision"
+title: "Edge-Food-Vision-ResNet50: Label-Free Conformal Prediction under Image Corruption with a Shift-Family Conformal Margin"
 authors:
   - family-names: "Koduru"
     given-names: "Yagnesh Kumar"

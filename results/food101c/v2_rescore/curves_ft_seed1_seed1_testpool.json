@@ -1,0 +1,830 @@
+{
+ "experiment": "matched_coverage_curves",
+ "tag": "MEASURED (operating point chosen with test labels; efficiency comparison only)",
+ "environment": {
+  "python": "3.15.2",
+  "numpy": "2.5.5",
+  "torch": null,
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "git_commit": "34364ca",
+  "git_dirty": true,
+  "date_utc": "2026-12-20T20:46:59+00:00",
+  "mode": "CPU re-score from stored logits (src/food101c/rescore_cpu.py)",
+  "dataset": "Food-101 (Bossard et al., ECCV 2014), official archive; logits from the cloud runs"
+ },
+ "checkpoint": "ft_seed1",
+ "seed": 1,
+ "protocol_name": "testpool",
+ "tau_D": 0.16541582861870943,
+ "rule": "\nPer-condition operating curves for every method (CPU only, stored logits), and the\nmatched-coverage comparison built from them. Written 2026-12-21.\n\nbench.summarize averages each method's curve over the 75 conditions and then matches\nMEAN coverage. Matching mean coverage lets a method trade under-coverage on hard\nconditions for over-coverage on easy ones: on ETA logits a constant threshold moved\ndown until the 75-condition mean reaches 0.90 has smaller sets than the per-condition\noracle. Mean-coverage matching therefore cannot compare methods whose purpose is to\nhold coverage on every condition.\n\nThis script keeps the per-condition curves. For a method with thresholds tau_t, the\nfamily tau_t(d) = sigmoid(logit(tau_t) + d), d in labelfree.DELTAS (-3 to 3, step 0.1),\ngives per condition c a coverage cov_c(d) and mean set size size_c(d). For a target\nfraction f of conditions, the matched operating point is the largest d (smallest sets)\nwith   #{c : cov_c(d) >= 1 - alpha} >= f * 75,   and the reported number is the mean of\nsize_c(d) over conditions at that d. f = 1 is matched worst-condition coverage,\nf = 0.9 is matched 10th-percentile coverage. d is chosen with test labels, so this is\nan efficiency comparison of the threshold shapes, not a deployable result.\n\nUsage:\n  FOOD101_CACHE=<dir> RESULTS_ROOT=<out> python -m src.food101c.curves_cpu --ckpt ft_seed0 --seed 0 --protocol testpool\nwrites results/food101c/curves_<ckpt>_seed<s>_<protocol>.npz (curves) and .json (matched table).\n",
+ "conditions": [
+  "gaussian_noise/s1",
+  "gaussian_noise/s2",
+  "gaussian_noise/s3",
+  "gaussian_noise/s4",
+  "gaussian_noise/s5",
+  "shot_noise/s1",
+  "shot_noise/s2",
+  "shot_noise/s3",
+  "shot_noise/s4",
+  "shot_noise/s5",
+  "impulse_noise/s1",
+  "impulse_noise/s2",
+  "impulse_noise/s3",
+  "impulse_noise/s4",
+  "impulse_noise/s5",
+  "defocus_blur/s1",
+  "defocus_blur/s2",
+  "defocus_blur/s3",
+  "defocus_blur/s4",
+  "defocus_blur/s5",
+  "glass_blur/s1",
+  "glass_blur/s2",
+  "glass_blur/s3",
+  "glass_blur/s4",
+  "glass_blur/s5",
+  "motion_blur/s1",
+  "motion_blur/s2",
+  "motion_blur/s3",
+  "motion_blur/s4",
+  "motion_blur/s5",
+  "zoom_blur/s1",
+  "zoom_blur/s2",
+  "zoom_blur/s3",
+  "zoom_blur/s4",
+  "zoom_blur/s5",
+  "snow/s1",
+  "snow/s2",
+  "snow/s3",
+  "snow/s4",
+  "snow/s5",
+  "frost/s1",
+  "frost/s2",
+  "frost/s3",
+  "frost/s4",
+  "frost/s5",
+  "fog/s1",
+  "fog/s2",
+  "fog/s3",
+  "fog/s4",
+  "fog/s5",
+  "brightness/s1",
+  "brightness/s2",
+  "brightness/s3",
+  "brightness/s4",
+  "brightness/s5",
+  "contrast/s1",
+  "contrast/s2",
+  "contrast/s3",
+  "contrast/s4",
+  "contrast/s5",
+  "elastic_transform/s1",
+  "elastic_transform/s2",
+  "elastic_transform/s3",
+  "elastic_transform/s4",
+  "elastic_transform/s5",
+  "pixelate/s1",
+  "pixelate/s2",
+  "pixelate/s3",
+  "pixelate/s4",
+  "pixelate/s5",
+  "jpeg_compression/s1",
+  "jpeg_compression/s2",
+  "jpeg_compression/s3",
+  "jpeg_compression/s4",
+  "jpeg_compression/s5"
+ ],
+ "deltas": [
+  -3.0,
+  -2.9,
+  -2.8,
+  -2.7,
+  -2.6,
+  -2.5,
+  -2.4,
+  -2.3,
+  -2.2,
+  -2.1,
+  -2.0,
+  -1.9,
+  -1.8,
+  -1.7,
+  -1.6,
+  -1.5,
+  -1.4,
+  -1.3,
+  -1.2,
+  -1.1,
+  -1.0,
+  -0.9,
+  -0.8,
+  -0.7,
+  -0.6,
+  -0.5,
+  -0.4,
+  -0.3,
+  -0.2,
+  -0.1,
+  0.0,
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8,
+  0.9,
+  1.0,
+  1.1,
+  1.2,
+  1.3,
+  1.4,
+  1.5,
+  1.6,
+  1.7,
+  1.8,
+  1.9,
+  2.0,
+  2.1,
+  2.2,
+  2.3,
+  2.4,
+  2.5,
+  2.6,
+  2.7,
+  2.8,
+  2.9,
+  3.0
+ ],
+ "table": {
+  "aci": {
+   "own_point": {
+    "mean_coverage": 0.8998583984375,
+    "mean_set_size": 52.77809895833333,
+    "min_coverage": 0.8997802734375
+   },
+   "frac1.0": {
+    "delta": -0.1,
+    "mean_set_size": 53.312374674479166,
+    "mean_coverage": 0.9056119791666667
+   },
+   "frac0.95": {
+    "delta": -0.1,
+    "mean_set_size": 53.312374674479166,
+    "mean_coverage": 0.9056119791666667
+   },
+   "frac0.9": {
+    "delta": -0.1,
+    "mean_set_size": 53.312374674479166,
+    "mean_coverage": 0.9056119791666667
+   },
+   "mean_cov_0.90": 52.79124803536436
+  },
+  "chr-": {
+   "own_point": {
+    "mean_coverage": 0.8463362630208333,
+    "mean_set_size": 34.57439453125,
+    "min_coverage": 0.099365234375
+   },
+   "frac1.0": {
+    "delta": -2.8,
+    "mean_set_size": 72.67647786458333,
+    "mean_coverage": 0.9903597005208333
+   },
+   "frac0.95": {
+    "delta": -1.4,
+    "mean_set_size": 54.5368212890625,
+    "mean_coverage": 0.95095703125
+   },
+   "frac0.9": {
+    "delta": -0.9,
+    "mean_set_size": 47.37801920572917,
+    "mean_coverage": 0.9221744791666666
+   },
+   "mean_cov_0.90": 42.95240131524407
+  },
+  "chr-_eta": {
+   "own_point": {
+    "mean_coverage": 0.8915559895833334,
+    "mean_set_size": 9.246233723958333,
+    "min_coverage": 0.7208251953125
+   },
+   "frac1.0": {
+    "delta": -0.7,
+    "mean_set_size": 17.501419270833335,
+    "mean_coverage": 0.9434228515625
+   },
+   "frac0.95": {
+    "delta": -0.5,
+    "mean_set_size": 14.754479166666666,
+    "mean_coverage": 0.93107421875
+   },
+   "frac0.9": {
+    "delta": -0.3,
+    "mean_set_size": 12.2983837890625,
+    "mean_coverage": 0.9167496744791667
+   },
+   "mean_cov_0.90": 10.122775593669731
+  },
+  "ctta_fixed": {
+   "own_point": {
+    "mean_coverage": 0.8889908854166667,
+    "mean_set_size": 35.186551106770835,
+    "min_coverage": 0.8753662109375
+   },
+   "frac1.0": {
+    "delta": -0.3,
+    "mean_set_size": 39.42602376302084,
+    "mean_coverage": 0.9139762369791666
+   },
+   "frac0.95": {
+    "delta": -0.2,
+    "mean_set_size": 38.018199869791665,
+    "mean_coverage": 0.9063102213541666
+   },
+   "frac0.9": {
+    "delta": -0.2,
+    "mean_set_size": 38.018199869791665,
+    "mean_coverage": 0.9063102213541666
+   },
+   "mean_cov_0.90": 36.94731739049648
+  },
+  "dcr": {
+   "own_point": {
+    "mean_coverage": 0.922451171875,
+    "mean_set_size": 40.6293115234375,
+    "min_coverage": 0.848876953125
+   },
+   "frac1.0": {
+    "delta": -0.5,
+    "mean_set_size": 47.33056803385416,
+    "mean_coverage": 0.949228515625
+   },
+   "frac0.95": {
+    "delta": -0.4,
+    "mean_set_size": 46.009755859375,
+    "mean_coverage": 0.9444905598958333
+   },
+   "frac0.9": {
+    "delta": -0.2,
+    "mean_set_size": 43.33857747395833,
+    "mean_coverage": 0.9340934244791667
+   },
+   "mean_cov_0.90": 36.32124375655536
+  },
+  "dcr_eta": {
+   "own_point": {
+    "mean_coverage": 0.9020914713541667,
+    "mean_set_size": 9.136640625,
+    "min_coverage": 0.8424072265625
+   },
+   "frac1.0": {
+    "delta": -0.4,
+    "mean_set_size": 14.153658854166666,
+    "mean_coverage": 0.9325992838541667
+   },
+   "frac0.95": {
+    "delta": -0.3,
+    "mean_set_size": 12.787615559895833,
+    "mean_coverage": 0.925830078125
+   },
+   "frac0.9": {
+    "delta": -0.2,
+    "mean_set_size": 11.485515950520833,
+    "mean_coverage": 0.918564453125
+   },
+   "mean_cov_0.90": 8.899939113086045
+  },
+  "dtaci": {
+   "own_point": {
+    "mean_coverage": 0.9146256510416667,
+    "mean_set_size": 40.75033203125,
+    "min_coverage": 0.89697265625
+   },
+   "frac1.0": {
+    "delta": -0.1,
+    "mean_set_size": 41.89416666666666,
+    "mean_coverage": 0.9213802083333333
+   },
+   "frac0.95": {
+    "delta": -0.1,
+    "mean_set_size": 41.89416666666666,
+    "mean_coverage": 0.9213802083333333
+   },
+   "frac0.9": {
+    "delta": -0.1,
+    "mean_set_size": 41.89416666666666,
+    "mean_coverage": 0.9213802083333333
+   },
+   "mean_cov_0.90": 38.48781472009994
+  },
+  "eacp1": {
+   "own_point": {
+    "mean_coverage": 0.8116715494791666,
+    "mean_set_size": 2.359186197916667,
+    "min_coverage": 0.2806396484375
+   },
+   "frac1.0": {
+    "delta": -1.9,
+    "mean_set_size": 18.094373372395832,
+    "mean_coverage": 0.9692952473958333
+   },
+   "frac0.95": {
+    "delta": -1.8,
+    "mean_set_size": 16.213297526041668,
+    "mean_coverage": 0.9645524088541667
+   },
+   "frac0.9": {
+    "delta": -1.6,
+    "mean_set_size": 12.90125,
+    "mean_coverage": 0.953505859375
+   },
+   "mean_cov_0.90": 5.72376312004868
+  },
+  "eacp2": {
+   "own_point": {
+    "mean_coverage": 0.9402376302083333,
+    "mean_set_size": 10.3618310546875,
+    "min_coverage": 0.8033447265625
+   },
+   "frac1.0": {
+    "delta": -0.4,
+    "mean_set_size": 16.359912109375,
+    "mean_coverage": 0.9641780598958334
+   },
+   "frac0.95": {
+    "delta": -0.3,
+    "mean_set_size": 14.657177734375,
+    "mean_coverage": 0.9590869140625
+   },
+   "frac0.9": {
+    "delta": -0.2,
+    "mean_set_size": 13.087565104166666,
+    "mean_coverage": 0.9531331380208333
+   },
+   "mean_cov_0.90": 5.7957390487837985
+  },
+  "eacp2_code": {
+   "own_point": {
+    "mean_coverage": 0.9402376302083333,
+    "mean_set_size": 10.3618310546875,
+    "min_coverage": 0.8033447265625
+   },
+   "frac1.0": {
+    "delta": -0.4,
+    "mean_set_size": 16.359912109375,
+    "mean_coverage": 0.9641780598958334
+   },
+   "frac0.95": {
+    "delta": -0.3,
+    "mean_set_size": 14.657177734375,
+    "mean_coverage": 0.9590869140625
+   },
+   "frac0.9": {
+    "delta": -0.2,
+    "mean_set_size": 13.087565104166666,
+    "mean_coverage": 0.9531331380208333
+   },
+   "mean_cov_0.90": 5.7957390487837985
+  },
+  "ecp1": {
+   "own_point": {
+    "mean_coverage": 0.5634749348958333,
+    "mean_set_size": 2.9500309244791665,
+    "min_coverage": 0.031982421875
+   },
+   "frac1.0": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.95": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.9": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "mean_cov_0.90": 35.45565821857345
+  },
+  "ecp2": {
+   "own_point": {
+    "mean_coverage": 0.7289664713541667,
+    "mean_set_size": 12.133572591145834,
+    "min_coverage": 0.3017578125
+   },
+   "frac1.0": {
+    "delta": -2.4,
+    "mean_set_size": 61.591494140625,
+    "mean_coverage": 0.9753238932291667
+   },
+   "frac0.95": {
+    "delta": -2.2,
+    "mean_set_size": 56.771565755208336,
+    "mean_coverage": 0.967216796875
+   },
+   "frac0.9": {
+    "delta": -2.0,
+    "mean_set_size": 51.883167317708335,
+    "mean_coverage": 0.9566943359375
+   },
+   "mean_cov_0.90": 34.60223236068687
+  },
+  "ecp_tuned": {
+   "own_point": {
+    "mean_coverage": 0.9827376302083334,
+    "mean_set_size": 63.71878255208333,
+    "min_coverage": 0.92626953125
+   },
+   "frac1.0": {
+    "delta": 0.2,
+    "mean_set_size": 59.56448567708333,
+    "mean_coverage": 0.9772298177083333
+   },
+   "frac0.95": {
+    "delta": 0.5,
+    "mean_set_size": 53.2432666015625,
+    "mean_coverage": 0.9661555989583334
+   },
+   "frac0.9": {
+    "delta": 0.7,
+    "mean_set_size": 48.972724609375,
+    "mean_coverage": 0.9561783854166667
+   },
+   "mean_cov_0.90": 33.71507746097396
+  },
+  "ecp_tuned_eta": {
+   "own_point": {
+    "mean_coverage": 0.9759163411458334,
+    "mean_set_size": 21.957019856770835,
+    "min_coverage": 0.9517822265625
+   },
+   "frac1.0": {
+    "delta": 0.4,
+    "mean_set_size": 14.625343424479167,
+    "mean_coverage": 0.9579899088541667
+   },
+   "frac0.95": {
+    "delta": 0.4,
+    "mean_set_size": 14.625343424479167,
+    "mean_coverage": 0.9579899088541667
+   },
+   "frac0.9": {
+    "delta": 0.5,
+    "mean_set_size": 13.075462239583333,
+    "mean_coverage": 0.9519938151041667
+   },
+   "mean_cov_0.90": 5.912541385256853
+  },
+  "eta_splitcp": {
+   "own_point": {
+    "mean_coverage": 0.6472981770833334,
+    "mean_set_size": 0.9222721354166666,
+    "min_coverage": 0.0555419921875
+   },
+   "frac1.0": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.95": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.9": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "mean_cov_0.90": 5.786621074235826
+  },
+  "oracle": {
+   "own_point": {
+    "mean_coverage": 0.89990234375,
+    "mean_set_size": 34.8102294921875,
+    "min_coverage": 0.89990234375
+   },
+   "frac1.0": {
+    "delta": -0.1,
+    "mean_set_size": 36.3840966796875,
+    "mean_coverage": 0.9091520182291667
+   },
+   "frac0.95": {
+    "delta": -0.1,
+    "mean_set_size": 36.3840966796875,
+    "mean_coverage": 0.9091520182291667
+   },
+   "frac0.9": {
+    "delta": -0.1,
+    "mean_set_size": 36.3840966796875,
+    "mean_coverage": 0.9091520182291667
+   },
+   "mean_cov_0.90": 34.82684607343861
+  },
+  "oracle_eta": {
+   "own_point": {
+    "mean_coverage": 0.89990234375,
+    "mean_set_size": 8.805118815104167,
+    "min_coverage": 0.89990234375
+   },
+   "frac1.0": {
+    "delta": -0.1,
+    "mean_set_size": 9.832195638020833,
+    "mean_coverage": 0.9086946614583333
+   },
+   "frac0.95": {
+    "delta": -0.1,
+    "mean_set_size": 9.832195638020833,
+    "mean_coverage": 0.9086946614583333
+   },
+   "frac0.9": {
+    "delta": -0.1,
+    "mean_set_size": 9.832195638020833,
+    "mean_coverage": 0.9086946614583333
+   },
+   "mean_cov_0.90": 8.8165265547145
+  },
+  "qtc": {
+   "own_point": {
+    "mean_coverage": 0.9374967447916667,
+    "mean_set_size": 47.17287109375,
+    "min_coverage": 0.8328857421875
+   },
+   "frac1.0": {
+    "delta": -0.9,
+    "mean_set_size": 55.2314501953125,
+    "mean_coverage": 0.9689388020833334
+   },
+   "frac0.95": {
+    "delta": -0.5,
+    "mean_set_size": 51.667796223958334,
+    "mean_coverage": 0.9571175130208334
+   },
+   "frac0.9": {
+    "delta": -0.2,
+    "mean_set_size": 48.97624837239584,
+    "mean_coverage": 0.9461214192708334
+   },
+   "mean_cov_0.90": 40.95315524923811
+  },
+  "qtc_eta": {
+   "own_point": {
+    "mean_coverage": 0.9637255859375,
+    "mean_set_size": 42.524959309895834,
+    "min_coverage": 0.8955078125
+   },
+   "frac1.0": {
+    "delta": -0.1,
+    "mean_set_size": 43.26503580729167,
+    "mean_coverage": 0.9662044270833333
+   },
+   "frac0.95": {
+    "delta": -0.1,
+    "mean_set_size": 43.26503580729167,
+    "mean_coverage": 0.9662044270833333
+   },
+   "frac0.9": {
+    "delta": 0.0,
+    "mean_set_size": 42.524959309895834,
+    "mean_coverage": 0.9637255859375
+   },
+   "mean_cov_0.90": 32.29654345754676
+  },
+  "rtc": {
+   "own_point": {
+    "mean_coverage": 0.9383756510416666,
+    "mean_set_size": 42.8957763671875,
+    "min_coverage": 0.8328857421875
+   },
+   "frac1.0": {
+    "delta": -0.5,
+    "mean_set_size": 49.93051106770833,
+    "mean_coverage": 0.9614371744791667
+   },
+   "frac0.95": {
+    "delta": -0.2,
+    "mean_set_size": 45.71422526041667,
+    "mean_coverage": 0.9487239583333333
+   },
+   "frac0.9": {
+    "delta": 0.0,
+    "mean_set_size": 42.8957763671875,
+    "mean_coverage": 0.9383756510416666
+   },
+   "mean_cov_0.90": 35.077756882919886
+  },
+  "rtc_eta": {
+   "own_point": {
+    "mean_coverage": 0.9384847005208333,
+    "mean_set_size": 16.5457177734375,
+    "min_coverage": 0.8973388671875
+   },
+   "frac1.0": {
+    "delta": -0.1,
+    "mean_set_size": 17.95787109375,
+    "mean_coverage": 0.9438557942708333
+   },
+   "frac0.95": {
+    "delta": 0.1,
+    "mean_set_size": 15.1590771484375,
+    "mean_coverage": 0.9324430338541667
+   },
+   "frac0.9": {
+    "delta": 0.2,
+    "mean_set_size": 13.807477213541667,
+    "mean_coverage": 0.9259830729166667
+   },
+   "mean_cov_0.90": 9.693872665100987
+  },
+  "rtc_mse": {
+   "own_point": {
+    "mean_coverage": 0.9045231119791667,
+    "mean_set_size": 35.963759765625,
+    "min_coverage": 0.671630859375
+   },
+   "frac1.0": {
+    "delta": -1.2,
+    "mean_set_size": 53.481853841145835,
+    "mean_coverage": 0.96966796875
+   },
+   "frac0.95": {
+    "delta": -0.5,
+    "mean_set_size": 43.314869791666666,
+    "mean_coverage": 0.9390804036458333
+   },
+   "frac0.9": {
+    "delta": -0.4,
+    "mean_set_size": 41.83818359375,
+    "mean_coverage": 0.9331966145833334
+   },
+   "mean_cov_0.90": 35.160531069315
+  },
+  "rtc_mse_eta": {
+   "own_point": {
+    "mean_coverage": 0.9053336588541666,
+    "mean_set_size": 9.515646158854167,
+    "min_coverage": 0.882568359375
+   },
+   "frac1.0": {
+    "delta": -0.3,
+    "mean_set_size": 13.0071142578125,
+    "mean_coverage": 0.92833984375
+   },
+   "frac0.95": {
+    "delta": -0.2,
+    "mean_set_size": 11.781012369791666,
+    "mean_coverage": 0.9211197916666667
+   },
+   "frac0.9": {
+    "delta": -0.1,
+    "mean_set_size": 10.612802734375,
+    "mean_coverage": 0.9134814453125
+   },
+   "mean_cov_0.90": 8.89130821648875
+  },
+  "rtc_noclose": {
+   "own_point": {
+    "mean_coverage": 0.93982421875,
+    "mean_set_size": 43.31735026041667,
+    "min_coverage": 0.817626953125
+   },
+   "frac1.0": {
+    "delta": -0.6,
+    "mean_set_size": 51.46512532552083,
+    "mean_coverage": 0.9652376302083333
+   },
+   "frac0.95": {
+    "delta": -0.1,
+    "mean_set_size": 44.6676904296875,
+    "mean_coverage": 0.9447526041666666
+   },
+   "frac0.9": {
+    "delta": 0.0,
+    "mean_set_size": 43.31735026041667,
+    "mean_coverage": 0.93982421875
+   },
+   "mean_cov_0.90": 35.17460902699596
+  },
+  "rtc_noclose_eta": {
+   "own_point": {
+    "mean_coverage": 0.9410432942708333,
+    "mean_set_size": 17.789034830729168,
+    "min_coverage": 0.8983154296875
+   },
+   "frac1.0": {
+    "delta": -0.1,
+    "mean_set_size": 19.128994140625,
+    "mean_coverage": 0.9460335286458333
+   },
+   "frac0.95": {
+    "delta": 0.2,
+    "mean_set_size": 15.172189127604167,
+    "mean_coverage": 0.9294905598958333
+   },
+   "frac0.9": {
+    "delta": 0.2,
+    "mean_set_size": 15.172189127604167,
+    "mean_coverage": 0.9294905598958333
+   },
+   "mean_cov_0.90": 10.315549573678656
+  },
+  "sac_cp": {
+   "own_point": {
+    "mean_coverage": 0.9037809244791667,
+    "mean_set_size": 38.23664225260416,
+    "min_coverage": 0.8294677734375
+   },
+   "frac1.0": {
+    "delta": -0.6,
+    "mean_set_size": 47.614580078125,
+    "mean_coverage": 0.9458463541666666
+   },
+   "frac0.95": {
+    "delta": -0.5,
+    "mean_set_size": 46.133098958333335,
+    "mean_coverage": 0.9402180989583333
+   },
+   "frac0.9": {
+    "delta": -0.4,
+    "mean_set_size": 44.599856770833334,
+    "mean_coverage": 0.9338671875
+   },
+   "mean_cov_0.90": 37.549961237935364
+  },
+  "sac_cp_eta": {
+   "own_point": {
+    "mean_coverage": 0.9097900390625,
+    "mean_set_size": 11.9973974609375,
+    "min_coverage": 0.865478515625
+   },
+   "frac1.0": {
+    "delta": -0.3,
+    "mean_set_size": 15.955686848958333,
+    "mean_coverage": 0.93158203125
+   },
+   "frac0.95": {
+    "delta": -0.2,
+    "mean_set_size": 14.594576822916666,
+    "mean_coverage": 0.9248323567708333
+   },
+   "frac0.9": {
+    "delta": -0.1,
+    "mean_set_size": 13.270748697916666,
+    "mean_coverage": 0.91765625
+   },
+   "mean_cov_0.90": 10.595540123378727
+  },
+  "splitcp": {
+   "own_point": {
+    "mean_coverage": 0.43493001302083334,
+    "mean_set_size": 0.8768570963541666,
+    "min_coverage": 0.0
+   },
+   "frac1.0": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.95": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.9": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "mean_cov_0.90": null
+  },
+  "wcp": {
+   "own_point": {
+    "mean_coverage": 0.6425537109375,
+    "mean_set_size": 9.760099283854167,
+    "min_coverage": 0.1927490234375
+   },
+   "frac1.0": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.95": {
+    "delta": null,
+    "mean_set_size": null,
+    "mean_coverage": null
+   },
+   "frac0.9": {
+    "delta": -2.9,
+    "mean_set_size": 47.151318359375,
+    "mean_coverage": 0.9520833333333333
+   },
+   "mean_cov_0.90": 33.322016806582056
+  }
+ }
+}

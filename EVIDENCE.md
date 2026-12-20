@@ -1,7 +1,7 @@
 # Evidence Register: Conformal Prediction Engine Validation
 
 **Project:** Edge-Food-Vision-ResNet50
-**Date:** 2026-11-14 (Section 7 added: real Food-101 measurement campaign)
+**Date:** 2026-11-14, updated 2026-12-21 (section 9: second campaign collected, CPU re-score, RTC-FC; section 8.3 headline withdrawn)
 **Scope:** V2 static split-conformal calibration, V3 online C-TTA tracker, dynamic early-exit FLOP model, PAQ compression and latency claims.
 
 Every number below carries one tag:
@@ -398,8 +398,8 @@ The rule from the official EACP code (no max(1, u)) gives the same numbers as
 the paper rule here (row eacp2_code in the JSON). Under shift, the batch entropy
 quantile always stayed above 1 nat, so the max never changed anything.
 
-Headline (label-free, same model, same streams): **RTC+ETA reaches the nominal
-coverage with mean sets 40% smaller than EACP2.**
+Headline at the time (WITHDRAWN 2026-12-21, see section 9.3: unequal coverage, and it does
+not hold under protocol B): RTC+ETA reached the nominal coverage with mean sets 40% smaller than EACP2.
 
 - RTC+ETA covers 0.931 on average, and every one of the 75 conditions is at
   >= 0.89 in the seed mean. Its mean set size is 12.99 against EACP2's 21.79.
@@ -536,8 +536,8 @@ Ablations that isolate our part (campaign 1, protocol A, section 8.3):
   RTC 0.915 coverage at set 38.6 versus ECP2 0.813 / 21.5 and WCP 0.709 / 12.4;
   only RTC reaches nominal coverage without labels. This isolates RTC from ETA.
 - **RTC+ETA vs EACP2 (same ETA logits, only the set rule differs):** 0.931 / 12.99
-  versus 0.975 / 21.79. The 40% smaller sets come from the set rule (ours), since
-  the adaptation (ETA, not ours) is identical in both.
+  versus 0.975 / 21.79 (unequal coverage; superseded by section 9.3, where the matched
+  comparison does not favor RTC).
 - Not yet measured (added to the second campaign, commit after 25fc57a): QTC and
   the CHR- / DCR MLP regression baselines of Yilmaz and Heckel, and RTC-MSE (RTC
   with least squares instead of the selected quantile level), all on the same
@@ -622,3 +622,142 @@ Derivation and the assumption it needs (written before any code):
 - Decision rule fixed in advance. Build only after approval. Ship as "ours" only
   if, against RTC on identical logits, it improves worst-condition coverage or set
   size by a margin larger than the seed spread on Food-101-C under protocol B.
+
+---
+
+## 9. Second campaign collected, CPU re-score, and RTC-FC (2026-12-21) - MEASURED
+
+### 9.1 What was collected from S3 (read only, no new compute)
+
+- v2 batch, never collected before: runs 20261202-115219 (seed 0), -115242 (seed 1),
+  -115303 (seed 2), commit 18d2c3e, g4dn.xlarge on demand, about 5.95 h each. Every
+  results JSON, stage times, exit codes and console tails are in `results/food101c/v2/`;
+  the seed aggregate is `results/food101c/v2/aggregate_v2.json`. Each run exited with
+  code 1 because its last stage (ViT-B/16 dynamic INT8, TorchScript trace check) failed;
+  every earlier stage completed. There is no ViT INT8 result.
+- v2 pilot 20261202-110737 (spot, interrupted at 40 min): `results/food101c/v2pilot/`,
+  pipeline check only, not evidence.
+- Run ledger records for all ten edge-food runs: `results/ledger/`.
+- The 44 other prefixes under `research/edge-food/` dated 2026-12-02 05:24 to 06:46
+  hold only `code.tgz` and `entry.sh`: launch attempts that never got an instance (no
+  ledger record, no spend).
+- Stored logits and ETA streams (`research/edge-food/state/`, about 5 GB of the 7 GB
+  needed) were downloaded to a local cache for the CPU re-score; they are not committed.
+
+### 9.2 CPU re-score (src/food101c/rescore_cpu.py)
+
+The current benchmark code was run on the stored logits, without torch, for protocol B
+(calibration on the clean test pool disjoint from all evaluation streams), 3 seeds, both
+models. It adds the baselines written after the v2 batch: SAC-CP, EACP/ECP with k tuned on
+the training families, RTC without the two near training families, and matched curves.
+Checks: the clean top-1 from the stored logits matches the run JSONs (seed 0: 0.8663);
+RTC's selected window, level and coefficients reproduce the cloud runs to 1e-8. The MLP
+baselines CHR- and DCR do not reproduce bit for bit (summation-order sensitivity): their
+set sizes differ from the cloud fits by up to 15% in seeds 1 and 2, with the same
+qualitative profile. Outputs: `results/food101c/v2_rescore/`.
+
+### 9.3 Results that contradict earlier claims
+
+- The section 8.3 headline "RTC+ETA reaches the nominal coverage with mean sets 40%
+  smaller than EACP2" does not survive. Under protocol B (clean calibration pool),
+  RTC+ETA covers 0.938 at set 17.27 and EACP2 0.942 at 11.05 (R50, 3 seeds). EACP2
+  has the smaller sets; RTC+ETA has the better worst condition (0.900 vs 0.810).
+- At matched worst-condition coverage (every condition >= 0.90, operating point chosen
+  with test labels, efficiency only), RTC's pinball shape is the least efficient
+  regressor on R50 (18.15 vs 13.30 for least squares on the same features, 14.10 for
+  DCR) and equal to least squares on the ViT. Its quantile selection is not what makes
+  a label-free threshold good. Section 8.7's claimed increment 1 is withdrawn.
+- Matching at equal mean coverage is misleading under shift: a constant threshold on
+  ETA logits reaches mean coverage 0.90 with sets of 5.99, below the per-condition
+  oracle (9.02), by under-covering hard conditions.
+
+### 9.4 RTC-FC (family-conformal margin) - the current method
+
+Rule (`src/food101c/meta_margin.py`, fixed before any test stream was scored with it):
+least-squares regressor of the oracle logit-threshold on the six RTC window statistics,
+plus a margin M = the ceil((F+1)(1-delta))-th smallest leave-one-family-out score, where a
+family's score is the smallest logit offset that brings all of its severities to 0.90
+coverage. F = 12, delta = 0.1, so M is the largest score. Guarantee: if the test family's
+score is exchangeable with the training scores, every severity of the test family reaches
+0.90 with probability >= 0.9 (assumption not checkable; leave-one-out scores add a
+stability requirement).
+
+Protocol B, 3 seeds, 75 conditions, mean +/- sd (full tables in `paper/tables/`):
+
+| Model | Method | Mean cov. | Mean set | Worst cond. | Cond. >= 0.90 |
+|---|---|---|---|---|---|
+| R50 + ETA | RTC-FC | 0.954 +/- 0.003 | 19.72 +/- 0.40 | 0.929 +/- 0.004 | 100% in every seed |
+| R50 + ETA | EACP, k tuned (same budget) | 0.977 +/- 0.002 | 23.08 +/- 1.40 | 0.952 +/- 0.009 | 100% |
+| R50 + ETA | EACP, k = 2 | 0.942 +/- 0.005 | 11.05 +/- 0.87 | 0.810 +/- 0.013 | 87 +/- 2% |
+| R50 + ETA | DCR (Yilmaz and Heckel) | 0.901 +/- 0.004 | 9.51 +/- 0.52 | 0.839 +/- 0.003 | 60 +/- 16% |
+| R50 + ETA | Oracle (test labels) | 0.900 | 9.01 | 0.900 | - |
+| R50 source | RTC-FC | 0.972 +/- 0.018 | 57.00 +/- 11.02 | 0.920 +/- 0.058 | 99 +/- 2% |
+| R50 source | ECP, k tuned | 0.979 +/- 0.004 | 63.38 +/- 0.53 | 0.912 +/- 0.013 | 100% |
+| ViT + ETA | RTC-FC | 0.958 +/- 0.002 | 26.82 +/- 0.57 | 0.926 +/- 0.004 | 100% in every seed |
+| ViT + ETA | QTC | 0.946 +/- 0.000 | 31.72 +/- 0.50 | 0.903 +/- 0.005 | 100 +/- 1% |
+| ViT + ETA | EACP (tuned k = 2) | 0.967 +/- 0.002 | 27.60 +/- 0.34 | 0.791 +/- 0.025 | 96 +/- 2% |
+| ViT + ETA | Oracle (test labels) | 0.900 | 14.63 | 0.900 | - |
+
+- R50 + ETA: RTC-FC sets are smaller than tuned EACP's in every seed (ratio 0.81 to 0.90).
+- ViT + ETA (held out: no ViT test stream was scored with RTC-FC before the rule was
+  fixed): RTC-FC is the only label-free method covering every condition in every seed;
+  QTC misses one condition in one seed with sets 12 to 18% larger.
+- Negative: on the source R50, one seed's margin is 2.44 logits (set 69.6), and in
+  another seed one test family misses at its worst severity (0.864).
+- Design-history caveat: RTC-FC was specified after the R50 v2 test results of the other
+  methods were seen; the ViT results are the clean confirmation.
+- ViT-B/16 base model: clean top-1 76.87 +/- 0.27% (5 epochs, IMAGENET1K_V1; the
+  `weights: V2` field in its JSON is a log label, the code loads V1), Food-101-C top-1
+  50.4% source, 51.8% with ETA. Under-trained relative to published ViT fine-tunes.
+
+### 9.5 Tuned INT8 (v2, R50, 3 seeds) - MEASURED, side result (not in the paper)
+
+Per-unit tuned FX static PTQ, selection on val (rule: max val top-1 with batch-1
+single-thread latency <= 1.25x default INT8): 8-bit activation observer chosen in all
+seeds (one or zero units kept FP32). Size 95.17 -> 24.74 +/- 0.59 MB; batch-1 latency
+1 thread 111.6 -> 30.3 ms (3.7x), all threads 65.4 -> 14.5 ms (4.5x) on the g4dn.xlarge
+host CPU (torch reported 2 threads); top-1 86.60 -> 86.15 +/- 0.14% (-0.45 pp, against -1.94 pp for default
+PTQ in section 8.5); split CP over 100 half splits: paired coverage difference
+-0.0002 +/- 0.0017. RTC thresholds fitted on FP32 transfer to INT8 (Food-101-C streams
+0.913 -> 0.914 coverage, set 39.1 -> 39.3).
+
+### 9.6 Spend (from the run ledger; on-demand g4dn.xlarge 0.526 USD/h)
+
+| Run | Purpose | Market | Hours | USD |
+|---|---|---|---|---|
+| 20261202-052550 | pilot | spot 0.2031 | 0.22 (interrupted) | 0.04 |
+| 20261202-054809 | pilot rerun | on demand | 0.57 | 0.30 |
+| 20261202-063245 | accidental duplicate | on demand | about 0.05 | 0.03 |
+| 20261202-063230 / 063918 / 064603 | campaign 1, seeds 0-2 | on demand | 2.97 / 2.92 / 2.99 | 4.67 |
+| 20261202-110737 | v2 pilot | spot 0.2021 | 0.67 (interrupted) | 0.14 |
+| 20261202-115219 / 115242 / 115303 | v2, seeds 0-2 | on demand | 5.98 / 5.92 / 5.93 | 9.37 |
+| Total, December | | | | about 14.55 |
+| 2026-11-14 campaign (section 7) | g6.2xlarge spot | | 2.65 | about 1.90 |
+
+S3 storage for `research/edge-food/` is about 15 GB (logits caches, checkpoints, the
+Food-101 archive), about 0.35 USD per month at standard rates. The 2026-12-21 work used
+no compute; downloading about 10 GB of stored logits (twice, after a local cache was
+cleared) is within the usual free data-transfer allowance.
+
+### 9.7 Novelty statement (current)
+
+- Not ours: ETA, ECP/EACP, QTC, CHR-/DCR, SAC, WCP, ACI/DtACI, threshold regression
+  from unlabeled statistics (Yilmaz and Heckel 2022), conformal calibration over
+  exchangeable groups (Dunn, Wasserman and Ramdas, JASA 2023; Fisch et al. 2021).
+- Ours: the family-level score and conformal margin for a label-free threshold under
+  shift (RTC-FC) with its stated guarantee, the protocol-B benchmark, and the matched
+  worst-condition comparison. Verdict: incremental but precise; no closer precedent was
+  found for a family-conformal margin on label-free shifted thresholds.
+- Withdrawn: the RTC quantile-selection increment (section 8.7 item 1) and the "40%
+  smaller sets than EACP2" headline (section 8.3).
+
+### 9.8 Future work (not run)
+
+- Proxy-feedback conformal (PFC, section 8.8): code built (`bench_pfc.py`, `proxy.py`,
+  `cloud/food_pfc.sh`), never launched. Cost: 3 seeds x about 3.5 h on g4dn.xlarge
+  on demand, about 5.5 USD.
+- A larger training-family pool (for example 30 families) to make the margin less
+  sensitive: new families need new GPU logits and ETA streams on the pool images, about
+  1 h per seed and model, about 3.2 USD for both models and 3 seeds.
+- ViT INT8: fix the trace check (script the model instead of tracing), about 0.5 h per
+  seed, about 0.8 USD.

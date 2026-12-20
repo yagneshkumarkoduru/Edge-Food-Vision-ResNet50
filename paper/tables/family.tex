@@ -1,0 +1,28 @@
+\begin{table}[h]
+\centering
+\small
+\caption{Worst-severity coverage per test corruption family on ETA logits (mean over 3 seeds; for RTC-FC also the minimum over seeds). Target 0.90.}
+\label{tab:family}
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{4}{c}{ResNet-50} & \multicolumn{4}{c}{ViT-B/16} \\
+Family & RTC-FC & min & EACP & DCR & RTC-FC & min & EACP & DCR \\
+\midrule
+brightness & 0.937 & 0.934 & 0.963 & 0.896 & 0.945 & 0.943 & 0.984 & 0.886 \\
+contrast & 0.929 & 0.925 & 0.950 & 0.885 & 0.952 & 0.947 & 0.989 & 0.905 \\
+defocus blur & 0.941 & 0.937 & 0.862 & 0.885 & 0.952 & 0.946 & 0.953 & 0.893 \\
+elastic transform & 0.939 & 0.939 & 0.952 & 0.883 & 0.935 & 0.929 & 0.961 & 0.868 \\
+fog & 0.937 & 0.936 & 0.957 & 0.895 & 0.952 & 0.948 & 0.981 & 0.898 \\
+frost & 0.937 & 0.934 & 0.956 & 0.892 & 0.949 & 0.942 & 0.982 & 0.894 \\
+gaussian noise & 0.948 & 0.946 & 0.810 & 0.839 & 0.951 & 0.946 & 0.914 & 0.893 \\
+glass blur & 0.942 & 0.939 & 0.908 & 0.901 & 0.949 & 0.942 & 0.911 & 0.859 \\
+impulse noise & 0.956 & 0.948 & 0.817 & 0.845 & 0.952 & 0.950 & 0.898 & 0.879 \\
+jpeg compression & 0.950 & 0.949 & 0.901 & 0.899 & 0.947 & 0.941 & 0.943 & 0.874 \\
+motion blur & 0.938 & 0.935 & 0.925 & 0.889 & 0.951 & 0.944 & 0.967 & 0.901 \\
+pixelate & 0.941 & 0.940 & 0.953 & 0.896 & 0.950 & 0.939 & 0.949 & 0.894 \\
+shot noise & 0.947 & 0.946 & 0.815 & 0.844 & 0.954 & 0.949 & 0.892 & 0.885 \\
+snow & 0.945 & 0.944 & 0.890 & 0.892 & 0.946 & 0.940 & 0.917 & 0.864 \\
+zoom blur & 0.954 & 0.953 & 0.950 & 0.903 & 0.926 & 0.922 & 0.791 & 0.732 \\
+\bottomrule
+\end{tabular}
+\end{table}

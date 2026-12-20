@@ -1,0 +1,56 @@
+All numbers are means $\pm$ standard deviations over the three seeds; each seed has 75 test conditions. ``Worst-condition coverage'' is the minimum over the 75 conditions within a seed. ``Size at matched worst-condition coverage'' moves each method's thresholds by one global logit offset, chosen with test labels, to the smallest sets at which every condition reaches 0.90 (Section~\ref{sec:ablations}); it compares threshold shapes and is not deployable. For RTC-FC this column is the matched point of its regressor shape, which is shared with the no-margin ablation.
+
+\begin{table}[t]
+\centering
+\caption{ResNet-50 with ETA adaptation, Food-101-C, protocol B (75 conditions, 3 seeds). Label-free methods above the line; below it, the oracle uses the test labels of each condition.}
+\label{tab:eta}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Method & Source & Mean cov. & Mean set size & Worst cov. & Cond. $\ge 0.90$ (\%) & Matched worst-cond. size \\
+\midrule
+\tabinput{tables/main_eta_r50}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Every condition covered, with smaller sets than the alternative that also covers them (Table~\ref{tab:eta}).} On ETA-adapted ResNet-50 outputs, RTC-FC reaches at least 0.90 coverage on all 75 conditions in every seed; its worst condition covers $0.929\pm0.004$ and its mean set size is $19.72\pm0.40$. The only other label-free method that covers every condition is EACP with its exponent tuned on the same training families ($k$ selected by the same rule), at mean set size $23.08\pm1.40$; RTC-FC's sets are smaller in each seed (ratio 0.81 to 0.90, mean 0.86). EACP with the paper's $k=2$ has smaller sets ($11.05$) but covers only $87\pm2\%$ of conditions, with a worst condition of $0.810$ (Gaussian, shot and impulse noise; Table~\ref{tab:family}). The prior-art threshold regressors DCR and CHR$^-$ and the surrogate method SAC-CP average 0.89 to 0.91 coverage but reach 0.90 on only 47 to 66\% of conditions; QTC covers 90\% of conditions with sets of 40.6.
+
+\begin{table}[t]
+\centering
+\caption{ResNet-50 without adaptation (source model), same protocol. Label-free methods above the line; ACI and DtACI (below) receive the true label after every prediction, and the oracle uses the test labels of each condition.}
+\label{tab:src}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Method & Source & Mean cov. & Mean set size & Worst cov. & Cond. $\ge 0.90$ (\%) & Matched worst-cond. size \\
+\midrule
+\tabinput{tables/main_src_r50}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Without adaptation (Table~\ref{tab:src}).} Split CP covers $0.438$ on average and 0 on the worst condition. RTC-FC covers $99\pm2\%$ of conditions (worst $0.920\pm0.058$) at mean set size $57.0\pm11.0$, against $63.4\pm0.5$ for ECP with tuned $k$ (100\% of conditions). The source-model margin is less stable: one seed's margin is 2.44 logits (sets of 69.6), and in another seed one test family misses the target at its worst severity (0.864). Online methods that see the label after every prediction stay near 0.90 on every condition (ACI at 0.900, DtACI with worst condition 0.896) with sets of $53.4$ and $41.5$.
+
+\begin{table}[t]
+\centering
+\caption{ViT-B/16 with ETA adaptation, same protocol (4,096 corrupted images per stream). RTC-FC was specified before any ViT test stream was scored with it.}
+\label{tab:vit}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Method & Source & Mean cov. & Mean set size & Worst cov. & Cond. $\ge 0.90$ (\%) & Matched worst-cond. size \\
+\midrule
+\tabinput{tables/main_eta_vit}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\input{sec_results_vit}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/frontier_r50.pdf}
+\caption{Fraction of the 75 conditions at or above 0.90 coverage against mean set size, as each method's thresholds are moved by a global logit offset (mean over 3 seeds; ResNet-50 with ETA). Markers are the deployed operating points, chosen without test labels.}
+\label{fig:frontier}
+\end{figure}
