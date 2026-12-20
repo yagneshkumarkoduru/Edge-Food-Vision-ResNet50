@@ -1,294 +1,114 @@
-# Contributing to Food Classification Project
+# Contributing to Edge Food Vision
 
+Thank you for your interest in contributing. This repository covers conformal risk control, online test-time adaptation, dynamic early exits and INT8 quantization for an edge food classifier.
 
----
+Issues and pull requests are welcome: bug fixes, reproducibility reports,
+new baselines, documentation and accessibility improvements.
 
-## 🎯 How to Contribute
-
-### 1. Fork the Repository
-
-Click the "Fork" button on the top right of the repository page.
-
-### 2. Clone Your Fork
+## Development setup
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/Food-Classification-Using-ResNet-50.git
-cd Food-Classification-Using-ResNet-50
+git clone https://github.com/yagneshkumarkoduru/Edge-Food-Vision-ResNet50.git
+cd Edge-Food-Vision-ResNet50
+python -m venv .venv
+source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt pytest flake8
 ```
 
-### 3. Create a Feature Branch
+See [EXECUTION_GUIDE.md](EXECUTION_GUIDE.md) for a walkthrough. Do not commit
+datasets or large checkpoints.
+
+## Running the tests
 
 ```bash
-git checkout -b feature/your-feature-name
+python -m pytest tests -v
+python -m compileall implementations/
+flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
 ```
 
-Branch naming conventions:
-- `feature/` - New features
-- `fix/` - Bug fixes
-- `docs/` - Documentation updates
-- `refactor/` - Code refactoring
-- `test/` - Test additions
-
-### 4. Make Your Changes
-
-- Write clean, well-documented code
-- Follow PEP 8 style guidelines
-- Add docstrings to functions
-- Include type hints where applicable
-
-### 5. Test Your Changes
+CI also runs the three benchmark engines:
 
 ```bash
-# Run the notebook to verify
-jupyter notebook notebooks/Food_Classification_Notebook.ipynb
-
-# Or run Python scripts
-python src/model_training.py
+python implementations/v2_conformal_risk_calibration/conformal_prediction_engine.py
+python implementations/v2_conformal_risk_calibration/pruning_aware_quantization.py
+python implementations/v3_dynamic_exit_test_time_adaptation/dynamic_exit_benchmark.py
 ```
 
-### 6. Commit Your Changes
+## Regenerating results
 
-```bash
-git commit -m "[TYPE] Brief description of changes"
-```
+The reproduction commands are in README section 4. Keep the distinction the
+README already makes: results on synthetic streams, analytic design targets
+and measured Food-101 results are reported separately and labelled as such.
 
-**Commit message format:**
-```
-[FEATURE] Add model ensemble support
-[FIX] Fix CUDA memory error in training
-[DOCS] Update README with installation instructions
-[REFACTOR] Optimize data loading pipeline
-[TEST] Add unit tests for evaluation metrics
-```
+## Evidence rules
 
-### 7. Push to Your Fork
+These rules apply to every number in the README, [EVIDENCE.md](EVIDENCE.md), docs, figures
+and paper drafts. A pull request that adds or changes a number without them
+will not be merged.
 
-```bash
-git push origin feature/your-feature-name
-```
+1. **Committed artifact.** The number must come from a file committed to the
+   repository (JSON, CSV or log under `results/`), written by a committed script.
+   Do not type numbers into docs by hand; regenerate them.
+2. **Seed, command and environment.** Record the seed(s), the exact command
+   line and the environment (OS, language and key package versions, CPU, GPU,
+   board or toolchain) in the artifact or right next to it.
+3. **One evidence label.** Label each result as exactly one of:
 
-### 8. Submit a Pull Request
+| Label | Use it when the number comes from |
+| --- | --- |
+| **measured** | a run on real data, real hardware, a GPU, a QPU or open-source CAD tools |
+| **simulation** | a physics, cycle or cost model; not hardware |
+| **model** | an analytical, op-count or synthesis estimate |
+| **synthetic** | synthetic benchmark data or synthetic streams |
 
-1. Go to the original repository
-2. Click "New Pull Request"
-3. Select your branch
-4. Write a descriptive PR description
-5. Submit the PR
+4. **Keep negative results.** If a change makes a number worse, or shows a
+   claim does not hold, report it and update the docs. Add the new artifact
+   next to the old one instead of deleting history.
+5. **Report spread.** When several seeds or runs exist, report mean and
+   spread, and say how many runs.
+6. **No private data.** Artifacts must not contain secrets, tokens, absolute
+   local paths (such as `C:\Users\...` or `/home/...`) or personal data.
 
----
+## Style
 
-## 📋 Code Style Guidelines
+- Python: PEP 8 with a maximum line length of 100 (as checked by `flake8`),
+  Google-style docstrings, type hints on new functions.
+- Match the style of the file you are editing.
 
-### Python Code Style
+## Accessibility (docs and figures)
 
-- Follow [PEP 8](https://www.python.org/dev/peps/pep-0008/)
-- Use 4 spaces for indentation
-- Maximum line length: 100 characters
-- Use meaningful variable names
+Follow [ACCESSIBILITY.md](https://github.com/yagneshkumarkoduru/.github/blob/main/ACCESSIBILITY.md). In short:
 
-**Example:**
+- every image in Markdown gets alt text that states what the figure shows and
+  its main takeaway, not just its title;
+- plots use a colour-blind-safe palette and never carry information by colour
+  alone (also vary line style, marker or direct labels);
+- figure text, including ticks and legends, stays readable (about 10 pt or
+  more at display size);
+- numbers go in Markdown tables rather than images of tables where possible;
+- headings stay hierarchical (one `#` title, then `##`, `###`).
 
-```python
-def train_epoch(model, train_loader, criterion, optimizer, device):
-    """
-    Train the model for one epoch.
-    
-    Args:
-        model: PyTorch model
-        train_loader: DataLoader for training data
-        criterion: Loss function
-        optimizer: Optimization algorithm
-        device: Device to use (cuda or cpu)
-    
-    Returns:
-        tuple: (epoch_loss, epoch_accuracy)
-    """
-    model.train()
-    running_loss = 0.0
-    correct = 0
-    total = 0
-    
-    for images, labels in train_loader:
-        images, labels = images.to(device), labels.to(device)
-        optimizer.zero_grad()
-        outputs = model(images)
-        loss = criterion(outputs, labels)
-        loss.backward()
-        optimizer.step()
-        
-        running_loss += loss.item()
-        _, predicted = torch.max(outputs.data, 1)
-        total += labels.size(0)
-        correct += (predicted == labels).sum().item()
-    
-    epoch_loss = running_loss / len(train_loader)
-    epoch_acc = 100 * correct / total
-    
-    return epoch_loss, epoch_acc
-```
+## Proposing changes
 
-### Documentation
+1. For anything larger than a typo or small fix, open an issue first (bug
+   report, feature request or reproducibility report) so the approach can be
+   agreed before you spend time on it.
+2. Fork the repository and create a branch from `main`
+   (for example `fix/short-description` or `exp/short-description`).
+3. Keep each pull request focused on one change. Use clear commit messages in
+   the imperative mood ("Add seed sweep for ...").
+4. Run the tests above and make sure CI passes.
+5. Open the pull request and fill in the template, including the evidence
+   table for any number you add or change.
+6. Be patient: this is a one-person project and review is best effort.
 
-- Add docstrings to all functions and classes
-- Use Google-style docstrings
-- Document parameters, return types, and exceptions
+## Code of Conduct and security
 
-### Type Hints
+Everyone taking part is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately as
+described in [SECURITY.md](SECURITY.md), never in a public issue.
 
-```python
-from typing import Tuple, List
+## License
 
-def process_batch(
-    images: torch.Tensor,
-    labels: torch.Tensor,
-    device: str
-) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Process a batch of images and labels."""
-    return images.to(device), labels.to(device)
-```
-
----
-
-## 🧪 Testing
-
-### Running Tests
-
-```bash
-# Run all tests
-python -m pytest
-
-# Run specific test file
-python -m pytest tests/test_model.py
-
-# Run with verbose output
-python -m pytest -v
-```
-
-### Writing Tests
-
-```python
-import pytest
-import torch
-
-def test_model_output_shape():
-    """Test that model output has correct shape."""
-    from src.model import ResNet50Model
-    
-    model = ResNet50Model(num_classes=10)
-    batch_size = 32
-    input_tensor = torch.randn(batch_size, 3, 224, 224)
-    
-    output = model(input_tensor)
-    
-    assert output.shape == (batch_size, 10)
-```
-
----
-
-## 🐛 Reporting Issues
-
-### Bug Reports
-
-When reporting a bug, please include:
-
-1. **Title** - Concise description of the issue
-2. **Environment** - Python version, PyTorch version, OS
-3. **Reproduction** - Steps to reproduce the bug
-4. **Expected behavior** - What should happen
-5. **Actual behavior** - What actually happens
-6. **Error message** - Full traceback if applicable
-7. **Screenshots** - If relevant
-
-**Example:**
-
-```
-Title: CUDA out of memory error during training
-
-Environment:
-- Python 3.9.0
-- PyTorch 2.0.0
-- GPU: NVIDIA RTX 3090
-- OS: Ubuntu 20.04
-
-Steps to reproduce:
-1. Load Food_Classification_Notebook.ipynb
-2. Set batch_size to 128
-3. Click "Run All"
-
-Expected: Training completes without errors
-Actual: CUDA out of memory error after epoch 3
-
-Error message:
-RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB...
-```
-
-### Feature Requests
-
-When requesting a feature:
-
-1. **Title** - Clear feature name
-2. **Description** - What you want to add
-3. **Use case** - Why this feature is needed
-4. **Implementation ideas** - Optional suggestions
-
----
-
-## 📚 Documentation
-
-### Updating Documentation
-
-- Edit `.md` files in `docs/` folder
-- Update inline comments in code
-- Keep README.md in sync with changes
-- Update CITATION.cff if needed
-
-### Documentation Standards
-
-- Use clear, concise language
-- Include examples where applicable
-- Link to related sections
-- Keep formatting consistent
-
----
-
-## 🔄 Review Process
-
-### What We Look For
-
-- ✅ Code follows style guidelines
-- ✅ Tests pass successfully
-- ✅ Documentation is updated
-- ✅ Commit messages are descriptive
-- ✅ No unnecessary dependencies added
-- ✅ Changes address the issue or feature request
-
-### Timeline
-
-- Simple changes: Review within 1-2 days
-- Complex changes: Review within 3-5 days
-- Additional discussion may be needed
-
----
-
-## 🎓 Resources
-
-- [GitHub Flow Guide](https://guides.github.com/introduction/flow/)
-- [PEP 8 Style Guide](https://www.python.org/dev/peps/pep-0008/)
-- [PyTorch Documentation](https://pytorch.org/docs/stable/index.html)
-- [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html)
-
----
-
-## ✅ Checklist Before Submitting PR
-
-- [ ] Code follows style guidelines
-- [ ] Self-review completed
-- [ ] Comments added to complex sections
-- [ ] Documentation updated
-- [ ] No new warnings generated
-- [ ] Tests pass locally
-- [ ] Commit messages are descriptive
-- [ ] No unnecessary dependencies added
-
----
-
+By contributing you agree that your contribution is licensed under the
+MIT License that covers this repository (see [LICENSE](LICENSE)).

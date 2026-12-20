@@ -80,7 +80,7 @@ Benchmarking across a $1000$-sample test stream undergoing synthetic covariate d
 | Dynamic C-TTA (withdrawn; ACI-style quantile tracking is published work) | 95.0% | [withdrawn] | [withdrawn] | withdrawn |
 
 <p align="center">
-  <img src="../fig_conformal_tta_dynamic_exit.png" alt="Conformal TTA & Dynamic Exit Benchmark" width="85%" />
+  <img src="../fig_conformal_tta_dynamic_exit.png" alt="Three stacked plots over a 1000-step synthetic test stream with glare and colour shift from about step 250 and optical blur from about step 650. Top: rolling coverage against a 95% target; static conformal coverage decays to 40.0% while online C-TTA holds about 94.5%. Middle: the online calibrated quantile rises in a sawtooth from about 0.17 to 0.37, far above the static quantile near 0.13. Bottom: active early exit per sample; most samples use exit 1 (35% FLOPs) early in the stream and exit 2 (65% FLOPs) after about step 400, for a 49.8% average compute reduction." width="85%" />
 </p>
 
 ### Key Experimental Discoveries (updated after the 2026-11-14 real-Food-101 audit):
