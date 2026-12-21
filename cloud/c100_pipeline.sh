@@ -15,8 +15,15 @@ stage data
 curl -sSL -o "$D/c100.tgz" https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz
 echo "eb9058c3a382ffc7106e4002c42a8d85  $D/c100.tgz" | md5sum -c -
 tar xzf "$D/c100.tgz" -C "$D" && rm "$D/c100.tgz"
-curl -sSL -o "$D/c100c.tar" "https://zenodo.org/records/3555552/files/CIFAR-100-C.tar?download=1"
-echo "11f0ed0f1191edbf9fa23466ae6021d3  $D/c100c.tar" | md5sum -c -
+# official archive (zenodo record 3555552); a verified copy is kept in the run bucket so reruns skip the slow download
+MIRROR=s3://esfa-shd-runs-969739653654/research/edge-food/data/CIFAR-100-C.tar
+if aws s3 cp "$MIRROR" "$D/c100c.tar" --only-show-errors 2>/dev/null && echo "11f0ed0f1191edbf9fa23466ae6021d3  $D/c100c.tar" | md5sum -c -; then
+  echo "CIFAR-100-C from the verified mirror"
+else
+  curl -sSL -o "$D/c100c.tar" "https://zenodo.org/records/3555552/files/CIFAR-100-C.tar?download=1"
+  echo "11f0ed0f1191edbf9fa23466ae6021d3  $D/c100c.tar" | md5sum -c -
+  aws s3 cp "$D/c100c.tar" "$MIRROR" --only-show-errors || true
+fi
 tar xf "$D/c100c.tar" -C "$D" && rm "$D/c100c.tar"
 ls "$D" "$D/CIFAR-100-C" | head -30
 bench() {   # CPU benchmark for one seed, both models

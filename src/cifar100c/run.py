@@ -265,7 +265,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--data", required=True)
-    ap.add_argument("--epochs", type=int, default=2 if PILOT else 30)
+    ap.add_argument("--epochs", type=int, default=2 if PILOT else 60)
     args = ap.parse_args()
     dev = "cuda"
     cache = os.environ["FOOD101_CACHE"]
