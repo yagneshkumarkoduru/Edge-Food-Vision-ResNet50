@@ -1,0 +1,29 @@
+'eta_selected': 485, 'secs': 5.381}
+[03:50:29] testcal concentric_sine 2 {'top1_src': 0.105, 'top1_int8': 0.103, 'top1_eta_shift': 0.269, 'eta_selected': 484, 'secs': 4.863}
+[03:50:33] testcal concentric_sine 3 {'top1_src': 0.081, 'top1_int8': 0.083, 'top1_eta_shift': 0.229, 'eta_selected': 454, 'secs': 4.728}
+[03:50:38] testcal concentric_sine 4 {'top1_src': 0.056, 'top1_int8': 0.057, 'top1_eta_shift': 0.2, 'eta_selected': 427, 'secs': 4.825}
+[03:50:43] testcal concentric_sine 5 {'top1_src': 0.042, 'top1_int8': 0.043, 'top1_eta_shift': 0.155, 'eta_selected': 424, 'secs': 4.834}
+[03:50:50] testcal sparkles 1 {'top1_src': 0.701, 'top1_int8': 0.698, 'top1_eta_shift': 0.712, 'eta_selected': 642, 'secs': 6.713}
+[03:50:59] testcal sparkles 2 {'top1_src': 0.628, 'top1_int8': 0.626, 'top1_eta_shift': 0.659, 'eta_selected': 594, 'secs': 9.139}
+[03:51:12] testcal sparkles 3 {'top1_src': 0.441, 'top1_int8': 0.44, 'top1_eta_shift': 0.573, 'eta_selected': 569, 'secs': 12.831}
+[03:51:30] testcal sparkles 4 {'top1_src': 0.286, 'top1_int8': 0.283, 'top1_eta_shift': 0.483, 'eta_selected': 537, 'secs': 17.725}
+[03:51:53] testcal sparkles 5 {'top1_src': 0.151, 'top1_int8': 0.148, 'top1_eta_shift': 0.375, 'eta_selected': 496, 'secs': 23.858}
+[03:51:59] testcal inverse_sparkles 1 {'top1_src': 0.394, 'top1_int8': 0.397, 'top1_eta_shift': 0.641, 'eta_selected': 591, 'secs': 5.668}
+[03:52:06] testcal inverse_sparkles 2 {'top1_src': 0.175, 'top1_int8': 0.179, 'top1_eta_shift': 0.555, 'eta_selected': 564, 'secs': 6.952}
+[03:52:13] testcal inverse_sparkles 3 {'top1_src': 0.098, 'top1_int8': 0.098, 'top1_eta_shift': 0.427, 'eta_selected': 523, 'secs': 7.238}
+[03:52:22] testcal inverse_sparkles 4 {'top1_src': 0.066, 'top1_int8': 0.066, 'top1_eta_shift': 0.308, 'eta_selected': 451, 'secs': 8.497}
+[03:52:31] testcal inverse_sparkles 5 {'top1_src': 0.053, 'top1_int8': 0.053, 'top1_eta_shift': 0.184, 'eta_selected': 416, 'secs': 9.773}
+[03:52:40] testcal brownish_noise 1 {'top1_src': 0.43, 'top1_int8': 0.423, 'top1_eta_shift': 0.612, 'eta_selected': 574, 'secs': 8.369}
+[03:52:45] testcal brownish_noise 2 {'top1_src': 0.199, 'top1_int8': 0.199, 'top1_eta_shift': 0.488, 'eta_selected': 567, 'secs': 5.011}
+[03:52:50] testcal brownish_noise 3 {'top1_src': 0.095, 'top1_int8': 0.092, 'top1_eta_shift': 0.349, 'eta_selected': 457, 'secs': 4.91}
+[03:52:55] testcal brownish_noise 4 {'top1_src': 0.051, 'top1_int8': 0.05, 'top1_eta_shift': 0.247, 'eta_selected': 441, 'secs': 5.077}
+[03:53:00] testcal brownish_noise 5 {'top1_src': 0.034, 'top1_int8': 0.034, 'top1_eta_shift': 0.153, 'eta_selected': 401, 'secs': 5.081}
+[03:53:05] testcal posterize 1 {'top1_src': 0.709, 'top1_int8': 0.711, 'top1_eta_shift': 0.74, 'eta_selected': 649, 'secs': 4.588}
+[03:53:09] testcal posterize 2 {'top1_src': 0.634, 'top1_int8': 0.634, 'top1_eta_shift': 0.656, 'eta_selected': 622, 'secs': 4.922}
+[03:53:14] testcal posterize 3 {'top1_src': 0.682, 'top1_int8': 0.681, 'top1_eta_shift': 0.699, 'eta_selected': 639, 'secs': 4.637}
+[03:53:19] testcal posterize 4 {'top1_src': 0.399, 'top1_int8': 0.399, 'top1_eta_shift': 0.495, 'eta_selected': 540, 'secs': 4.559}
+[03:53:23] testcal posterize 5 {'top1_src': 0.469, 'top1_int8': 0.468, 'top1_eta_shift': 0.535, 'eta_selected': 560, 'secs': 4.569}
+[03:53:35] done {'top1_src': 0.48355200000000004, 'top1_int8': 0.48309599999999997, 'top1_eta_shift': 0.6401706666666668} {'resnet18_cifar_b64': {'forward_ms': 5.065642850013319, 'forward_peak_MB': 56.762368, 'eta_peak_MB': 176.261632, 'eta_step_ms': 15.84118139999191, 'eta_over_forward_time': 3.12718086707401, 'eta_over_forward_memory': 3.1052550873141866}, 'resnet50_224_b64': {'forward_ms': 86.97438600001988, 'forward_peak_MB': 413.408256, 'eta_peak_MB': 2875.995648, 'eta_step_ms': 253.46740959998897, 'eta_over_forward_time': 2.91427650434843, 'eta_over_forward_memory': 6.956792967385732}}
+=== [2611s] bench seed 0 (background)
+=== [2611s] waiting for benches
+final sync 2026-12-21T03:58:55Z (spot-interruption)

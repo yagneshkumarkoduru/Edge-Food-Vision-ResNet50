@@ -27,7 +27,8 @@ the measurements and are not evidence; where they disagree with EVIDENCE.md, EVI
 - **Food-101-C benchmark** (`src/food101c/`): the 15 ImageNet-C corruptions x 5
   severities re-implemented on Food-101, 3 seeds, calibration on a clean test pool that no
   evaluation image is drawn from (protocol B), training shifts disjoint from the test
-  corruptions.
+  corruptions. **CIFAR-100-C** (official files, in-house ResNet-18, FP32 and INT8) is the
+  second dataset (`src/cifar100c/`).
 - **Published methods, implemented as baselines (not ours):** split CP, ETA, ECP / EACP
   (paper k and k tuned under the same budget), weighted CP, QTC, CHR- and DCR (Yilmaz and
   Heckel), SAC adapted to conformal (Salvador et al.), ACI and DtACI (with labels).
@@ -35,27 +36,45 @@ the measurements and are not evidence; where they disagree with EVIDENCE.md, EVI
   at unequal coverage and does not hold under protocol B (EVIDENCE.md 9.3); the old C-TTA
   update was a sign bug (fixed; it is published quantile tracking).
 
-## 2. Headline (EVIDENCE.md section 9, protocol B, 3 seeds, 75 conditions)
+## 2. Headline: no silent misses (EVIDENCE.md section 10, 7 settings x 3 seeds)
+
+Over 21 runs (Food-101-C with ResNet-50 and ViT-B/16, CIFAR-100-C with ResNet-18; with and
+without ETA; FP32 and INT8), counting runs in which every one of the 75 corruption conditions
+reaches 0.90 coverage:
+
+| Rule | Every condition covered | Vacuous (all classes) | Some condition missed |
+|---|---|---|---|
+| **RTC-FC (ours)** | 14 | 6 | 1 |
+| EACP / ECP, k tuned | 9 | 0 | 12 |
+| QTC | 8 | 0 | 13 |
+| EACP k=2, DCR, CHR-, SAC-CP, regressor without margin | 0 | 0 | 21 |
+
+- RTC-FC's 6 vacuous runs are the CIFAR source model (FP32 and INT8), where one training family
+  makes the margin infinite; this is visible at calibration time, and no label-free rule covers
+  every condition on that model.
+- Price: mean coverage 0.95 to 0.97 and sets about twice the per-condition oracle. Where another
+  rule also covers every condition, RTC-FC's sets are 10 to 17% smaller on Food-101-C and 12 to
+  34% larger on CIFAR-100-C.
+- Cost: about 7 us and 88 KiB per stream on one CPU core, no backward pass; ETA costs 3x the
+  forward time and 3 to 7x its memory and cannot run on an INT8 model.
 
 | Model | Method | Mean cov. | Mean set | Worst condition | Conditions >= 0.90 |
 |---|---|---|---|---|---|
-| ResNet-50 + ETA | **RTC-FC** | 0.954 +/- 0.003 | 19.72 +/- 0.40 | 0.929 +/- 0.004 | 100% in every seed |
-| ResNet-50 + ETA | EACP, k tuned | 0.977 +/- 0.002 | 23.08 +/- 1.40 | 0.952 +/- 0.009 | 100% |
-| ResNet-50 + ETA | EACP, k = 2 | 0.942 +/- 0.005 | 11.05 +/- 0.87 | 0.810 +/- 0.013 | 87 +/- 2% |
-| ResNet-50 + ETA | DCR | 0.901 +/- 0.004 | 9.51 +/- 0.52 | 0.839 +/- 0.003 | 60 +/- 16% |
-| ViT-B/16 + ETA (held out) | **RTC-FC** | 0.958 +/- 0.002 | 26.82 +/- 0.57 | 0.926 +/- 0.004 | 100% in every seed |
-| ViT-B/16 + ETA (held out) | QTC | 0.946 +/- 0.000 | 31.72 +/- 0.50 | 0.903 +/- 0.005 | 100 +/- 1% |
+| Food ResNet-50 + ETA | **RTC-FC** | 0.954 +/- 0.003 | 19.72 +/- 0.40 | 0.929 +/- 0.004 | 100% in every seed |
+| Food ResNet-50 + ETA | EACP, k tuned | 0.977 +/- 0.002 | 23.08 +/- 1.40 | 0.952 +/- 0.009 | 100% |
+| Food ViT-B/16 + ETA | **RTC-FC** | 0.958 +/- 0.002 | 26.82 +/- 0.57 | 0.926 +/- 0.004 | 100% in every seed |
+| Food ViT-B/16 + ETA | QTC | 0.946 +/- 0.000 | 31.72 +/- 0.50 | 0.903 +/- 0.005 | 100 +/- 1% |
+| CIFAR ResNet-18 + ETA | **RTC-FC** | 0.966 +/- 0.001 | 19.01 +/- 0.74 | 0.956 +/- 0.000 | 100% in every seed |
+| CIFAR ResNet-18 + ETA | EACP, k tuned | 0.954 +/- 0.002 | 14.19 +/- 0.12 | 0.935 +/- 0.001 | 100% |
 
-RTC-FC covers every condition in every seed on both models; it pays for this with
-over-coverage (mean 0.95 to 0.96). The guarantee rests on an exchangeability assumption
-across shift families that cannot be checked without labels.
+The guarantee rests on an exchangeability assumption across shift families that cannot be
+checked without labels.
 
-**Deployment side result (not in the paper):** full-model FX static INT8 of the ResNet-50,
-per-unit tuned on val: 95.2 -> 24.7 MB, single-thread CPU latency 111.6 -> 30.3 ms,
-top-1 86.60 -> 86.15% (EVIDENCE.md 9.5). Conformal coverage under INT8 has been measured
-before by others; this is a measurement on this model.
+**INT8 deployment:** Food ResNet-50 95.2 -> 24.7 MB and 111.6 -> 30.3 ms single-thread (top-1
+-0.45 pp); CIFAR ResNet-18 45.0 -> 11.4 MB and 19.3 -> 5.5 ms (top-1 -0.14 pp); every rule's
+coverage behaviour is unchanged by INT8 (EVIDENCE.md 9.5 and 10.4).
 
-**Compute:** about 14.6 USD of cloud GPU time in December 2026 (ledger in
+**Compute:** about 14.6 USD of cloud GPU time on 2026-12-02 plus about 1.2 USD for CIFAR-100-C on 2026-12-21 (ledger in
 `results/ledger/`, table in EVIDENCE.md 9.6); everything in the paper re-runs on a CPU
 from stored logits.
 

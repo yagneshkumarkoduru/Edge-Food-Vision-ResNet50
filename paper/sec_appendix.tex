@@ -76,6 +76,34 @@ Threshold shape & Mean cov. $=0.90$ & 90\% of cond. $\ge 0.90$ & All cond. $\ge 
 \end{tabular}
 \end{table}
 
+\begin{table}[h]
+\centering
+\caption{Margin ablation for RTC-FC on CIFAR-100-C, ResNet-18 FP32 (3 seeds).}
+\label{tab:ablc100}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Variant & Margin (logit) & Mean cov. & Mean set size & Worst cov. & Families covered (\%) \\
+\midrule
+\tabinput{tables/ablation_c100}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{CIFAR-100-C, ResNet-18 FP32 source model (3 seeds).}
+\label{tab:c100src}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Method & Source & Mean cov. & Mean set size & Worst cov. & Cond. $\ge 0.90$ (\%) & Matched worst-cond. size \\
+\midrule
+\tabinput{tables/main_src_c100}
+\bottomrule
+\end{tabular}}
+\end{table}
+
 \input{tables/family}
 
 \paragraph{Reproducibility of the MLP baselines.} The CHR$^-$ and DCR baselines train a small MLP with full-batch Adam; their fits depend on floating-point summation order. Refitting them on a different machine (the CPU re-score used for all tables) changed their mean set size by up to 15\% in two of three seeds relative to the original cloud runs (for example DCR on ETA outputs, seed 1: 10.74 in the cloud run, 9.14 in the re-score). Their worst-condition coverage stays below 0.90 in both (0.81 to 0.85 on ETA outputs). All linear methods, including the regressor of RTC-FC, reproduce the cloud runs to $10^{-8}$.

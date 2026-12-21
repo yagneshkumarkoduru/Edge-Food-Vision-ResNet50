@@ -78,6 +78,8 @@ def fmt(v, nd=3, pct=False):
     v = [x for x in v if x is not None]
     if not v:
         return "n/r", "n/r"
+    if not np.all(np.isfinite(np.array(v, dtype=float))):
+        return "$\\infty$", "inf"
     a = np.array(v, dtype=float) * (100 if pct else 1)
     m, sd = a.mean(), (a.std(ddof=1) if len(a) > 1 else 0.0)
     f = f"{{:.{nd}f}}"
@@ -117,11 +119,11 @@ def main_table(ckpt, rows, name, caption_md):
     return nums, B, M, C
 
 
-def ablation_table(ckpt, name):
+def ablation_table(ckpt, name, kinds=("eta", "src")):
     _, M, C = load(ckpt)
     out, md, nums = [], ["| Variant | Margin (logit) | Mean cov. | Mean set size | Worst-condition cov. | Test families with every severity >= 0.90 (%) |",
                          "|---|---|---|---|---|---|"], {}
-    for kind, kl in (("eta", "ETA logits"), ("src", "source model")):
+    for kind, kl in [x for x in (("eta", "ETA logits"), ("src", "source model")) if x[0] in kinds]:
         for var, label in (("rtc_mse_nomargin", "no margin"), ("rtc_fc_delta0.3", "$\\delta=0.3$ ($k=10$)"),
                            ("rtc_fc_delta0.2", "$\\delta=0.2$ ($k=11$)"), ("rtc_fc", "$\\delta=0.1$ ($k=12$, default)")):
             S = [M[s]["kinds"][kind]["summary"][var] for s in SEEDS]
@@ -226,30 +228,213 @@ def frontier_figure(ckpt, tag, title):
     plt.close(fig)
 
 
+PAIRS = [("Split CP", "eta_splitcp", "splitcp"), ("ECP / EACP, $k=2$", "eacp2", "ecp2"),
+         ("ECP / EACP, $k$ tuned", "ecp_tuned_eta", "ecp_tuned"), ("Weighted CP", None, "wcp"),
+         ("QTC", "qtc_eta", "qtc"), ("CHR$^-$", "chr-_eta", "chr-"), ("DCR", "dcr_eta", "dcr"),
+         ("SAC-CP", "sac_cp_eta", "sac_cp"), ("Regressor, no margin", "rtc_mse_eta", "rtc_mse"),
+         ("Pinball regressor (RTC)", "rtc_eta", "rtc"), ("\\textbf{RTC-FC (ours)}", "RTCFC_eta", "RTCFC_src")]
+SETTINGS = [("r50", "eta", "Food ResNet-50 + ETA"), ("r50", "src", "Food ResNet-50"),
+            ("vit", "eta", "Food ViT-B/16 + ETA"), ("vit", "src", "Food ViT-B/16"),
+            ("c100", "eta", "CIFAR ResNet-18 + ETA"), ("c100", "src", "CIFAR ResNet-18"),
+            ("c100q", "src", "CIFAR ResNet-18 INT8")]
+
+
+def reliability_table(nums):
+    """Per method: runs (setting x seed) in which every condition reaches 0.90, and mean set size
+    relative to the per-condition oracle of the same setting and seed."""
+    have = [st for st in SETTINGS if st[0] in nums and st[1] in nums[st[0]]]
+    tex, md, out = [], ["| Method | Runs: every condition >= 0.90 | Runs: vacuous (all classes) | Runs: some condition < 0.90 | " +
+                        " | ".join(h[2] for h in have) + " | Mean set size / oracle (non-vacuous runs) |", "|---" * (5 + len(have)) + "|"], {}
+    for label, ke, ks in PAIRS:
+        cells, ok_all, ratios, tot, vac_all = [], 0, [], 0, 0
+        for tag, kind, _ in have:
+            key = ke if kind == "eta" else ks
+            d = nums[tag][kind].get(key) if key else None
+            orc = nums[tag][kind].get("oracle_eta" if kind == "eta" else "oracle")
+            if d is None:
+                cells.append("--")
+                continue
+            Kc = 100 if tag.startswith("c100") else 101
+            vac = [sz >= 0.95 * Kc for sz in d["mean_set_size"]]           # sets of (nearly) all classes
+            ok = sum(1 for f, v in zip(d["frac_ge_0.90"], vac) if f >= 1.0 and not v)
+            nv = int(sum(vac))
+            ok_all += ok
+            vac_all += nv
+            tot += len(d["frac_ge_0.90"])
+            ratios += [a / b for a, b, v in zip(d["mean_set_size"], orc["mean_set_size"], vac) if not v]
+            cells.append(f"{ok}/{len(d['frac_ge_0.90'])}" + (f" ({nv} vac.)" if nv else ""))
+        out[ke or ks] = {"runs_all_covered_nonvacuous": ok_all, "runs_vacuous": vac_all, "runs": tot,
+                         "size_over_oracle_nonvacuous": float(np.mean(ratios))}
+        miss = tot - ok_all - vac_all
+        out[ke or ks]["runs_under_covered"] = miss
+        tex.append(f"{label} & {ok_all} & {vac_all} & {miss} & " + " & ".join(cells) + f" & {np.mean(ratios):.2f} \\\\")
+        md.append(f"| {label.replace('\\textbf{', '**').replace('}', '**').replace('$^-$', '-').replace('$k=2$', 'k=2').replace('$k$', 'k')} | "
+                  f"{ok_all} | {vac_all} | {miss} | " + " | ".join(cells) + f" | {np.mean(ratios):.2f} |")
+    open(os.path.join(TAB, "reliability.tex"), "w").write("\n".join(tex) + "\n")
+    open(os.path.join(TAB, "reliability.md"), "w").write("\n".join(md) + "\n")
+    open(os.path.join(TAB, "reliability_cols.tex"), "w").write(" & ".join(h[2].replace("Food ", "").replace("CIFAR ", "C100 ") for h in have) + "\n")
+    return out
+
+
+def reliability_figure(rel, nums):
+    """Price (mean set size / oracle, non-vacuous runs) against reliability: share of the 21 runs in
+    which every condition is covered (left) and share with a silent miss (right)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import FixedLocator, NullLocator, FormatStrFormatter
+    have = [st for st in SETTINGS if st[0] in nums and st[1] in nums[st[0]]]
+    fig, axs = plt.subplots(1, 2, figsize=(9.0, 3.7))
+    offs = {"ECP / EACP, k tuned": (-95, 4), "QTC": (4, -9), "Pinball regressor (RTC)": (-40, 6), "DCR": (-22, -9),
+            "SAC-CP": (4, 4), "CHR-": (4, -8), "Regressor, no margin": (-30, 7), "ECP / EACP, k=2": (-55, -10)}
+    for label, ke, ks in PAIRS:
+        r = rel[ke or ks]
+        lab = label.replace("\\textbf{", "").replace("}", "").replace("$^-$", "-").replace("$k=2$", "k=2").replace("$k$", "k")
+        ours = "RTC-FC" in label
+        x = r["size_over_oracle_nonvacuous"]
+        for i, (ax, y) in enumerate(((axs[0], 100 * r["runs_all_covered_nonvacuous"] / r["runs"]),
+                                     (axs[1], 100 * r["runs_under_covered"] / r["runs"]))):
+            ax.scatter(x, y, s=90 if ours else 30, marker="*" if ours else "o", color="#d62728" if ours else "#1f77b4", zorder=5)
+            if (i == 0 and y == 0 and 0.9 < x < 1.6) or (i == 1 and y >= 90 and 0.9 < x < 1.8):
+                continue
+            if i == 1 and lab == "ECP / EACP, k tuned":
+                off = (4, -10)
+                ax.annotate(lab, (x, y), fontsize=6.5, xytext=off, textcoords="offset points")
+                continue
+            off = (-62, 4) if ours else offs.get(lab, (4, 3))
+            ax.annotate(lab, (x, y), fontsize=6.5, xytext=off, textcoords="offset points")
+    axs[0].annotate("EACP k=2, CHR-, DCR, SAC-CP, regressor without margin", (0.75, 0), fontsize=6.5, xytext=(-40, -11),
+                    textcoords="offset points")
+    axs[1].annotate("EACP k=2, CHR-, DCR, SAC-CP,\nregressor without margin, pinball RTC", (0.95, 100), fontsize=6.5,
+                    xytext=(-120, -24), textcoords="offset points")
+    axs[0].set_ylabel("runs: every condition >= 0.90 (%)")
+    axs[1].set_ylabel("runs: some condition < 0.90 (%)")
+    for ax in axs:
+        ax.set_xlabel("mean set size / per-condition oracle")
+        ax.set_xscale("log")
+        ax.xaxis.set_major_locator(FixedLocator([0.1, 0.2, 0.5, 1, 2, 3]))
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.xaxis.set_major_formatter(FormatStrFormatter("%g"))
+        ax.grid(alpha=0.3)
+        ax.set_ylim(-14, 105)
+    fig.suptitle(f"Label-free rules over {len(have)} settings x 3 seeds (no rule uses test labels)", fontsize=9)
+    fig.tight_layout()
+    for ext in ("pdf", "png"):
+        fig.savefig(os.path.join(FIG, f"reliability.{ext}"), dpi=200)
+    plt.close(fig)
+
+
+def cost_tables():
+    """Threshold-rule cost (rule_cost.json), forward vs ETA cost and INT8 deployment numbers."""
+    rc = json.load(open(os.path.join(REPO, "results", "food101c", "rule_cost.json")))
+    runs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(REPO, "results", "cifar100c", "run_c100_seed*.json")))]
+    agg = json.load(open(os.path.join(REPO, "results", "food101c", "v2", "aggregate_v2.json")))["int8_v2"]["resnet50"]
+    tex, md = [], ["| Rule | Threshold cost (us per image) | State kept between batches |", "|---|---|---|"]
+    for name, d in rc["rules"].items():
+        nm = name.replace("RTC-FC", "\\textbf{RTC-FC}") if "RTC-FC" in name else name
+        tex.append(f"{nm} & {d['threshold_us_per_image']:.1f} & {d['state_bytes'] / 1024:.1f} KiB \\\\")
+        md.append(f"| {name} | {d['threshold_us_per_image']:.1f} | {d['state_bytes'] / 1024:.1f} KiB ({d['state']}) |")
+    open(os.path.join(TAB, "rule_cost.tex"), "w").write("\n".join(tex) + "\n")
+    open(os.path.join(TAB, "rule_cost.md"), "w").write("\n".join(md) + "\n")
+    nums = {"rule_cost": rc}
+    if runs:
+        def mm(get):
+            v = [get(r) for r in runs]
+            return float(np.mean(v)), (float(np.std(v, ddof=1)) if len(v) > 1 else 0.0)
+        g18 = [r["cost_gpu"]["resnet18_cifar_b64"] for r in runs if "error" not in r["cost_gpu"]["resnet18_cifar_b64"]]
+        g50 = [r["cost_gpu"]["resnet50_224_b64"] for r in runs if "error" not in r["cost_gpu"]["resnet50_224_b64"]]
+        c18 = [r["cost_cpu"]["resnet18_cifar_b64"] for r in runs if "error" not in r["cost_cpu"]["resnet18_cifar_b64"]]
+        rows = [("ResNet-18, $32\\times32$, T4 GPU, batch 64", g18, True), ("ResNet-50, $224\\times224$, T4 GPU, batch 64", g50, True),
+                ("ResNet-18, $32\\times32$, host CPU, batch 64", c18, False)]
+        t2, m2 = [], ["| Model and device | Forward (ms per batch) | ETA step (ms per batch) | Time ratio | Peak memory forward / ETA (MB) | Memory ratio |", "|---|---|---|---|---|---|"]
+        nums["eta_cost"] = {}
+        for lab, L, gpu in rows:
+            if not L:
+                continue
+            f = np.mean([x["forward_ms"] for x in L]); e = np.mean([x["eta_step_ms"] for x in L])
+            mem = (f"{np.mean([x['forward_peak_MB'] for x in L]):.0f} / {np.mean([x['eta_peak_MB'] for x in L]):.0f}" if gpu else "n/m")
+            mr = (f"{np.mean([x['eta_over_forward_memory'] for x in L]):.1f}" if gpu else "n/m")
+            t2.append(f"{lab} & {f:.1f} & {e:.1f} & {e / f:.1f} & {mem} & {mr} \\\\")
+            m2.append(f"| {lab.replace('$', '').replace(chr(92) + 'times', 'x')} | {f:.1f} | {e:.1f} | {e / f:.1f} | {mem} | {mr} |")
+            nums["eta_cost"][lab] = {"forward_ms": f, "eta_step_ms": e}
+        open(os.path.join(TAB, "eta_cost.tex"), "w").write("\n".join(t2) + "\n")
+        open(os.path.join(TAB, "eta_cost.md"), "w").write("\n".join(m2) + "\n")
+        q = {"c100_size_fp32": mm(lambda r: r["int8"]["size_MB"]["fp32"]), "c100_size_int8": mm(lambda r: r["int8"]["size_MB"]["int8"]),
+             "c100_lat1_fp32": mm(lambda r: r["int8"]["latency_cpu"]["fp32"][0]["p50_ms"]),
+             "c100_lat1_int8": mm(lambda r: r["int8"]["latency_cpu"]["int8"][0]["p50_ms"]),
+             "c100_top1_fp32": mm(lambda r: r["clean_test_top1"]), "c100_top1_int8": mm(lambda r: r["int8"]["clean_test_top1_int8"])}
+        nums["int8_c100"] = q
+    nums["int8_r50"] = {k: agg[k] for k in ("size_MB", "lat1_p50_ms", "lat_all_p50_ms", "top1")}
+    return nums
+
+
+def int8_table(nums):
+    """INT8 deployment table: size, latency, top-1 (both models) and RTC-FC coverage FP32 vs INT8 (CIFAR)."""
+    c = nums.get("cost", {})
+    r = c.get("int8_r50")
+    rows, md = [], ["| | FP32 | INT8 |", "|---|---|---|"]
+    f = lambda d, sc=1.0, nd=2: f"{d['mean'] * sc:.{nd}f} $\\pm$ {d['sd'] * sc:.{nd}f}"
+    fm = lambda d, sc=1.0, nd=2: f"{d['mean'] * sc:.{nd}f} +/- {d['sd'] * sc:.{nd}f}"
+    if r:
+        for lab, key, sc, nd in (("Food ResNet-50: size (MB)", "size_MB", 1, 1), ("Food ResNet-50: latency, batch 1, 1 thread (ms)", "lat1_p50_ms", 1, 1),
+                                 ("Food ResNet-50: clean top-1 (\\%)", "top1", 100, 2)):
+            rows.append(f"{lab} & {f(r[key]['fp32'], sc, nd)} & {f(r[key]['int8'], sc, nd)} \\\\")
+            md.append(f"| {lab.replace(chr(92) * 2, '').replace(chr(92), '')} | {fm(r[key]['fp32'], sc, nd)} | {fm(r[key]['int8'], sc, nd)} |")
+    q = c.get("int8_c100")
+    if q:
+        for lab, a, b, sc, nd in (("CIFAR ResNet-18: size (MB)", "c100_size_fp32", "c100_size_int8", 1, 1),
+                                  ("CIFAR ResNet-18: latency, batch 1, 1 thread (ms)", "c100_lat1_fp32", "c100_lat1_int8", 1, 2),
+                                  ("CIFAR ResNet-18: clean top-1 (\\%)", "c100_top1_fp32", "c100_top1_int8", 100, 2)):
+            A, Bv = {"mean": q[a][0], "sd": q[a][1]}, {"mean": q[b][0], "sd": q[b][1]}
+            rows.append(f"{lab} & {f(A, sc, nd)} & {f(Bv, sc, nd)} \\\\")
+            md.append(f"| {lab.replace(chr(92) * 2, '').replace(chr(92), '')} | {fm(A, sc, nd)} | {fm(Bv, sc, nd)} |")
+    if "c100" in nums and "c100q" in nums:
+        a, b = nums["c100"]["src"]["rtc_mse"], nums["c100q"]["src"]["rtc_mse"]
+        for lab, key, sc, nd in (("CIFAR regressor shape (no margin): mean coverage", "mean_coverage", 1, 3),
+                                 ("CIFAR regressor shape (no margin): worst-condition coverage", "min_coverage", 1, 3),
+                                 ("CIFAR regressor shape (no margin): mean set size", "mean_set_size", 1, 2)):
+            A = {"mean": float(np.mean(a[key])), "sd": float(np.std(a[key], ddof=1))}
+            Bv = {"mean": float(np.mean(b[key])), "sd": float(np.std(b[key], ddof=1))}
+            rows.append(f"{lab} & {f(A, sc, nd)} & {f(Bv, sc, nd)} \\\\")
+            md.append(f"| {lab.replace('$', '').replace(chr(92) * 2, '').replace(chr(92), '')} | {fm(A, sc, nd)} | {fm(Bv, sc, nd)} |")
+    open(os.path.join(TAB, "int8.tex"), "w").write("\n".join(rows) + "\n")
+    open(os.path.join(TAB, "int8.md"), "w").write("\n".join(md) + "\n")
+
+
 def main():
     os.makedirs(TAB, exist_ok=True)
     os.makedirs(FIG, exist_ok=True)
     nums = {}
-    for ckpt, tag in (("ft", "r50"), ("ftvit", "vit")):
+    for ckpt, tag in (("ft", "r50"), ("ftvit", "vit"), ("c100", "c100"), ("c100q", "c100q")):
         if len(glob.glob(os.path.join(RES, f"curves_{ckpt}_seed*_seed*_testpool.json"))) < 3:
             continue
         if not glob.glob(os.path.join(RES, f"meta_margin_{ckpt}_seed*_testpool.json")):
             continue
-        n_eta, B, M, C = main_table(ckpt, ETA_ROWS, f"main_eta_{tag}", f"{tag}, ETA-adapted logits, protocol B, mean +/- sd over 3 seeds")
-        n_src, *_ = main_table(ckpt, SRC_ROWS, f"main_src_{tag}", f"{tag}, source model, protocol B, mean +/- sd over 3 seeds")
-        nums[tag] = {"eta": n_eta, "src": n_src, "ablation": ablation_table(ckpt, f"ablation_{tag}"),
-                     "margins": {k: [M[s]["kinds"][k]["margin"] for s in SEEDS] for k in ("eta", "src")},
-                     "train_family_scores": {k: [M[s]["kinds"][k]["train_family_scores"] for s in SEEDS] for k in ("eta", "src")},
+        n_src, B, M, C = main_table(ckpt, SRC_ROWS, f"main_src_{tag}", f"{tag}, source model, protocol B, mean +/- sd over 3 seeds")
+        kinds = [k for k in ("eta", "src") if k in M[0]["kinds"]]
+        nums[tag] = {"src": n_src, "ablation": ablation_table(ckpt, f"ablation_{tag}", kinds),
+                     "margins": {k: [M[s]["kinds"][k]["margin"] for s in SEEDS] for k in kinds},
+                     "train_family_scores": {k: [M[s]["kinds"][k]["train_family_scores"] for s in SEEDS] for k in kinds},
                      "family_min_coverage_rtcfc": {k: [M[s]["kinds"][k]["summary"]["rtc_fc"]["family_min_coverage"] for s in SEEDS]
-                                                   for k in ("eta", "src")},
+                                                   for k in kinds},
                      "tau_D": [B[s]["tau_D"] for s in SEEDS]}
-        matching_table(ckpt, f"matching_{tag}")
-        try:
-            frontier_figure(ckpt, tag, {"r50": "ResNet-50 + ETA, Food-101-C, protocol B",
-                                        "vit": "ViT-B/16 + ETA, Food-101-C, protocol B"}[tag])
-        except ImportError:
-            print("matplotlib not available: figure skipped")
+        if "eta" in kinds:
+            nums[tag]["eta"], *_ = main_table(ckpt, ETA_ROWS, f"main_eta_{tag}", f"{tag}, ETA-adapted logits, protocol B, mean +/- sd over 3 seeds")
+            matching_table(ckpt, f"matching_{tag}")
+            try:
+                frontier_figure(ckpt, tag, {"r50": "ResNet-50 + ETA, Food-101-C, protocol B",
+                                            "vit": "ViT-B/16 + ETA, Food-101-C, protocol B",
+                                            "c100": "ResNet-18 + ETA, CIFAR-100-C, protocol B"}[tag])
+            except ImportError:
+                print("matplotlib not available: figure skipped")
     family_table(nums)
+    nums["reliability"] = reliability_table(nums)
+    try:
+        reliability_figure(nums["reliability"], nums)
+    except ImportError:
+        pass
+    nums["cost"] = cost_tables()
+    int8_table(nums)
     json.dump(nums, open(os.path.join(TAB, "numbers.json"), "w"), indent=1)
     print("wrote", TAB, FIG)
 

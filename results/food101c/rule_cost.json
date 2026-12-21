@@ -1,0 +1,51 @@
+{
+ "experiment": "rule_cost",
+ "tag": "MEASURED timing on SYNTHETIC softmax inputs",
+ "stream": {
+  "T": 9216,
+  "K": 101,
+  "batch": 64,
+  "window": 1024
+ },
+ "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "numpy": "2.5.5",
+ "set_formation_us_per_image": 0.16496310766771988,
+ "rules": {
+  "split CP": {
+   "threshold_us_per_image": 0.00022786473942283515,
+   "state": "1 threshold",
+   "state_bytes": 8
+  },
+  "ECP / EACP (batch entropy quantile)": {
+   "threshold_us_per_image": 1.138389756584325,
+   "state": "none between batches",
+   "state_bytes": 8
+  },
+  "QTC (window max-prob quantile)": {
+   "threshold_us_per_image": 1.5014648440114797,
+   "state": "W max-probs + sorted calibration scores",
+   "state_bytes": 55608
+  },
+  "DCR (window mean confidence + MLP)": {
+   "threshold_us_per_image": 0.08984375041462853,
+   "state": "W max-probs + MLP (8,513 weights)",
+   "state_bytes": 38148
+  },
+  "CHR- (window histogram + MLP)": {
+   "threshold_us_per_image": 0.6046549477408311,
+   "state": "W max-probs + MLP (9,665 weights)",
+   "state_bytes": 42756
+  },
+  "Weighted CP (logistic domain classifier, refit every 4 batches)": {
+   "threshold_us_per_image": 6.945486110983741,
+   "state": "W feature rows + 2,048 calibration rows",
+   "state_bytes": 328372
+  },
+  "RTC-FC (six window statistics + linear map, margin)": {
+   "threshold_us_per_image": 6.976323784929011,
+   "state": "W x 22 floats (top-20 probs, entropy, max-prob) + 19 coefficients",
+   "state_bytes": 90264
+  }
+ }
+}

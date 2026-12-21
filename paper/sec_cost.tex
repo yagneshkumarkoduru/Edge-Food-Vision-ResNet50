@@ -1,0 +1,32 @@
+\paragraph{What the threshold rule costs (Table~\ref{tab:rulecost}).} Every label-free rule here reads only the softmax outputs, so its cost is independent of the network. We timed each rule on a 9,216-image stream with $K=101$ classes and window $W=1024$ on one CPU core (numpy reference implementations, synthetic softmax inputs, since the cost does not depend on the values). RTC-FC needs about 7\,$\mu$s per image and keeps 88\,KiB of state per stream (the top-20 probabilities, entropy and maximum probability of the last $W$ outputs, plus 19 coefficients); the weighted-CP baseline costs the same time and 3.6 times the state, while QTC, DCR and EACP's entropy rule cost 0.1 to 1.5\,$\mu$s. Against the network itself these differences vanish: one ResNet-50 INT8 inference takes about 30\,ms on one CPU core and one ResNet-18 INT8 inference about 5\,ms, so RTC-FC adds 0.02 to 0.15\% compute and less than 1\% memory to an INT8 model.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Cost of the threshold rules alone (one CPU core, stream of 9,216 outputs, $K=101$, $W=1024$; MEASURED timing on synthetic softmax inputs). Set formation adds 0.2\,$\mu$s per image for every rule.}
+\label{tab:rulecost}
+\begin{tabular}{lcc}
+\toprule
+Rule & $\mu$s per image & State per stream \\
+\midrule
+\tabinput{tables/rule_cost}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What test-time adaptation costs (Table~\ref{tab:etacost}).} EACP and every rule evaluated ``+ ETA'' depend on adapting the network online. One ETA step (forward, entropy backward through the whole network to update the normalization parameters, and a second forward) costs 2.9 to 3.1 times a forward pass in time on both a GPU and a CPU, and 3.1 (ResNet-18 at 32 pixels) to 7.0 times (ResNet-50 at 224 pixels) its peak GPU memory. It also requires floating-point gradients, so it cannot run on an integer-only INT8 model. RTC-FC on the source model needs none of this.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Per-batch cost of inference versus one ETA step (MEASURED on g4dn instances: Tesla T4 GPU with fp16 autocast, and the host CPU, 4 vCPUs for one seed and 8 for two; mean over the three CIFAR runs). n/m: not measured.}
+\label{tab:etacost}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model and device & Forward (ms) & ETA step (ms) & Time ratio & Peak memory fwd / ETA (MB) & Memory ratio \\
+\midrule
+\tabinput{tables/eta_cost}
+\bottomrule
+\end{tabular}}
+\end{table}

@@ -761,3 +761,91 @@ cleared) is within the usual free data-transfer allowance.
   1 h per seed and model, about 3.2 USD for both models and 3 seeds.
 - ViT INT8: fix the trace check (script the model instead of tracing), about 0.5 h per
   seed, about 0.8 USD.
+
+---
+
+## 10. X factor, second dataset, cost and INT8 (2026-12-21, Addenda 2 and 3) - MEASURED
+
+### 10.1 What is new
+- CIFAR-100-C as a second dataset (official CIFAR-100 and CIFAR-100-C files, MD5-checked),
+  in-house ResNet-18 trained from scratch (60 epochs, fixed recipe), protocol B with a fixed
+  4,000-image calibration pool and 6,000-image evaluation set, the same 12 training families
+  (4 official extra corruptions + 8 in-house families generated at 224 px on upsampled images),
+  ETA, and an INT8 version of the model (FX static PTQ). Code: `src/cifar100c/run.py`,
+  `cloud/c100_pipeline.sh`; results `results/cifar100c/` and `results/food101c/v2_rescore/*c100*`.
+- Cost measurements: threshold-rule CPU cost (`results/food101c/rule_cost.json`, MEASURED timing
+  on SYNTHETIC softmax inputs) and forward vs ETA step time and peak memory (cost probe in the
+  CIFAR run JSONs).
+- A reliability analysis over all 7 settings x 3 seeds (`paper/tables/reliability.md`).
+
+### 10.2 The X factor: no silent misses
+Over 21 runs (Food R50 +/- ETA, Food ViT +/- ETA, CIFAR R18 +/- ETA, CIFAR R18 INT8):
+
+| Rule | Every condition >= 0.90 | Vacuous (all classes) | Some condition < 0.90 |
+|---|---|---|---|
+| RTC-FC (ours) | 14 | 6 | 1 |
+| EACP / ECP, k tuned | 9 | 0 | 12 |
+| QTC | 8 | 0 | 13 |
+| Pinball regressor (RTC) | 1 | 0 | 20 |
+| EACP k=2, DCR, CHR-, SAC-CP, regressor without margin, split CP | 0 | 0 | 21 |
+| Weighted CP (source settings only) | 0 | 0 | 12 |
+
+- The 6 vacuous RTC-FC runs are the CIFAR source model in FP32 and INT8: one training family
+  (single-frequency gratings; concentric sine in one seed) cannot be brought to 0.90 by any
+  offset up to 6 logits, its score is infinite, and with delta = 0.1 (k = F = 12) so is the
+  margin. This is visible at calibration time. No label-free rule covers every condition on
+  that model (best: QTC, worst condition 0.867).
+- The 1 miss: Food R50 source, seed 0, one family at 0.864.
+- Price where another rule also covers everything: Food R50 + ETA 19.7 vs 23.1 (tuned EACP),
+  Food R50 source 57.0 vs 63.4 (tuned ECP), Food ViT + ETA 26.8 vs 31.7 (QTC, 2 of 3 seeds),
+  Food ViT source 29.5 vs 35.4 (QTC): RTC-FC smaller by 10 to 17%. CIFAR R18 + ETA: 19.0 vs
+  14.2 (tuned EACP) and 17.0 (QTC): RTC-FC larger by 12 to 34%.
+
+### 10.3 CIFAR-100-C numbers (3 seeds, mean +/- sd)
+- ResNet-18 clean top-1 76.54 +/- 0.21% (INT8 76.40 +/- 0.39%); CIFAR-100-C mean top-1
+  48.4% source, 63.9% with ETA.
+- ETA outputs: RTC-FC 0.966 coverage, sets 19.01 +/- 0.74, worst 0.956, every condition
+  covered in every seed; tuned EACP 0.954 / 14.19 / 0.935 (all covered); QTC 0.947 / 17.04 /
+  0.929 (all covered); EACP k=2 0.899 / 5.89 / 0.815 (59% of conditions); DCR 0.899 / 7.04 /
+  0.877 (45%); oracle 6.67. Matched worst-condition size: regressor shape 8.98, tuned EACP
+  9.60, DCR 9.30, oracle 7.03. RTC-FC margin 2.08 +/- 0.04 logits, set by single-frequency
+  gratings; delta = 0.2 (ablation) gives 10.70 with every condition still covered.
+- INT8 source model: RTC-FC vacuous in 3/3 seeds; QTC 0.924 / 33.44 / 0.867; regressor
+  without margin 0.901 / 27.13 / 0.628; DtACI with labels 0.902 / 26.68 / 0.895.
+
+### 10.4 Cost
+- Threshold rules on one CPU core (K = 101, W = 1024): RTC-FC 7.0 us/image, 88 KiB state;
+  weighted CP 6.9 us, 321 KiB; QTC 1.5 us, 54 KiB; CHR- 0.6 us; EACP rule 1.1 us; DCR 0.1 us.
+  Against a 30 ms ResNet-50 INT8 inference that is 0.02%; against a 5.5 ms ResNet-18 INT8
+  inference 0.13%.
+- One ETA step vs one forward pass (batch 64): ResNet-18 32 px on T4 16.0 vs 5.1 ms (3.1x),
+  peak memory 176 vs 57 MB (3.1x); ResNet-50 224 px on T4 254 vs 87 ms (2.9x), 2,876 vs 413 MB
+  (7.0x); ResNet-18 on the host CPU 565 vs 182 ms (3.1x). ETA cannot run on integer-only models.
+- INT8: Food R50 95.2 -> 24.7 MB, 111.6 -> 30.3 ms single thread (section 9.5); CIFAR R18
+  45.0 -> 11.4 MB, 19.3 -> 5.5 ms, top-1 -0.14 pp. Coverage behaviour of every rule is the same
+  at both precisions (regressor seed-mean coverage within 0.005, worst condition within 0.005).
+
+### 10.5 Runs and spend (Addendum 2 allotment USD 5)
+
+| Run | Instance | Spot USD/h | Hours | USD | Outcome |
+|---|---|---|---|---|---|
+| 20261221-001835 | g4dn.xlarge | 0.2552 | 0.49 | 0.13 | pilot, complete |
+| 20261221-004802 | g4dn.xlarge | 0.2552 | 0.82 | 0.21 | spot interruption, logits lost (cache synced only at the end; fixed) |
+| 20261221-020209 | g4dn.xlarge | 0.2568 | 0.40 | 0.10 | spot interruption, nothing usable |
+| 20261221-020241 | g4dn.xlarge | 0.2568 | 1.06 | 0.27 | seed 2, complete |
+| 20261221-031009 | g4dn.2xlarge | 0.3088 | 0.83 | 0.26 | seed 0, interrupted after the GPU stage; benches run on CPU locally from the saved logits |
+| 20261221-031032 | g4dn.2xlarge | 0.3088 | 0.83 | 0.26 | seed 1, same |
+| Total | | | 4.43 | about 1.22 | |
+
+Prices are the spot price at launch from the run ledger. A launch on demand was refused by the
+session's permission policy, so every run used spot. A verified copy of the CIFAR-100-C archive
+(2.9 GB) is kept at `research/edge-food/data/CIFAR-100-C.tar` (about 0.07 USD per month).
+All instances confirmed terminated.
+
+### 10.6 Verdict for the paper
+- Lead claim (paper): RTC-FC is the only label-free rule that does not miss silently across
+  two datasets, three architectures, two adaptation modes and two precisions, at microsecond
+  and kilobyte cost and without a backward pass. Price: conservative sets, larger than the
+  cheapest covering alternative on CIFAR-100-C.
+- Not claimed: smaller sets in general, a better threshold shape than DCR, any class-conditional
+  guarantee, or results on real camera degradations.

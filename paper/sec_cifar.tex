@@ -1,0 +1,19 @@
+\paragraph{Second dataset: CIFAR-100-C (Table~\ref{tab:c100}).} The second dataset tests whether the result transfers beyond Food-101 and beyond the two Food architectures; nothing in the rule was changed. With ETA (top of the table) RTC-FC again covers all 75 conditions in every seed (worst $0.956$), as do EACP with tuned $k$ and QTC, which are cheaper here (sets $14.2$ and $17.0$ against $19.0$; oracle $6.7$). The margin is large ($2.08$ logits) because one training family, single-frequency gratings, needs that offset while the other eleven need at most $0.84$; with $\delta=0.2$ the margin drops to $0.76$ and the sets to $10.7$ with every condition still covered (Appendix Table~\ref{tab:ablc100}; an ablation, not a selected setting). The regressor shape remains the most efficient at matched worst-condition coverage ($8.98$, against $9.60$ for tuned EACP and $9.30$ for DCR). On the source model, in FP32 and in INT8 (bottom), no label-free rule covers every condition: QTC comes closest (worst $0.867$, sets $33.4$), and RTC-FC returns all classes because its margin is infinite. ETA raises corrupted top-1 from $48.4\%$ to $63.9\%$ on this model, which is why adaptation helps every rule here.
+
+\begin{table}[t]
+\centering
+\caption{CIFAR-100-C, in-house ResNet-18, protocol B (75 conditions, 3 seeds). Top: ETA-adapted outputs; bottom: the INT8 source model, on which ETA cannot run.}
+\label{tab:c100}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Method & Source & Mean cov. & Mean set size & Worst cov. & Cond. $\ge 0.90$ (\%) & Matched worst-cond. size \\
+\midrule
+\multicolumn{7}{l}{\emph{ETA-adapted outputs}} \\
+\tabinput{tables/main_eta_c100}
+\midrule
+\multicolumn{7}{l}{\emph{INT8 source model}} \\
+\tabinput{tables/main_src_c100q}
+\bottomrule
+\end{tabular}}
+\end{table}

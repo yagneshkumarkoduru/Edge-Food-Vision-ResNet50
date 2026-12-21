@@ -86,14 +86,17 @@ def main():
         env = m.group(0)
         cap = re.search(r"\\caption\{(.*?)\}\s*\\label", env, re.S)
         lab = re.search(r"\\label\{([^}]+)\}", env)
-        tab = re.search(r"@@TABLE ([^@]+)@@", env)
+        tabs = [t for t in re.findall(r"@@TABLE ([^@]+)@@", env) if not t.endswith("_cols")]
         out = ""
         if lab and cap:
             out += f"\n\n**Table {nums.get(lab.group(1), '?')}.** {cap.group(1).strip()}\n\n"
-        if tab:
-            md = read(tab.group(1) + ".md")
-            md = "\n".join(l for l in md.splitlines() if l.startswith("|"))
-            out += md + "\n"
+        if tabs:
+            for i, t in enumerate(tabs):
+                md = read(t + ".md")
+                md = "\n".join(l for l in md.splitlines() if l.startswith("|"))
+                if i:
+                    out += "\n"
+                out += md + "\n"
         elif "tabular" in env:   # hand-written table (hyperparameters): keep rows
             rows = re.findall(r"^(.*?)\\\\\s*$", env, re.M)
             rows = [r for r in rows if "&" in r]
@@ -110,8 +113,10 @@ def main():
     s = re.sub(r"Proposition~\\ref\{[^}]+\}", "Proposition 1", s)
     s = re.sub(r"Sections?~\\ref\{sec:method\}", "Section 3", s)
     s = re.sub(r"Section~\\ref\{sec:setup\}", "Section 4", s)
-    s = re.sub(r"Sections~\\ref\{sec:results\} and~\\ref\{sec:ablations\}", "Sections 5 and 6", s)
-    s = re.sub(r"Section~\\ref\{sec:ablations\}", "Section 6", s)
+    s = re.sub(r"Sections~\\ref\{sec:results\} and~\\ref\{sec:ablations\}", "Sections 5 and 7", s)
+    s = re.sub(r"Section~\\ref\{sec:ablations\}", "Section 7", s)
+    s = re.sub(r"Section~\\ref\{sec:results\}", "Section 5", s)
+    s = re.sub(r"Section~\\ref\{sec:cost\}", "Section 6", s)
     s = re.sub(r"Appendix~\\ref\{app:proof\}", "Appendix A", s)
     s = re.sub(r"Appendix~\\ref\{app:hyper\}", "Appendix B", s)
     s = re.sub(r"\\label\{[^}]+\}", "", s)

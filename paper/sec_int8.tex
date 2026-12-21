@@ -1,0 +1,15 @@
+\paragraph{INT8 deployment (Table~\ref{tab:int8}).} Because RTC-FC reads only output probabilities and needs no gradient, it runs unchanged on an integer-only model, which ETA cannot adapt. Full-model static INT8 quantization shrinks the Food-101 ResNet-50 from 95.2 to 24.7\,MB and cuts single-thread CPU latency from 111.6 to 30.3\,ms (3.7$\times$) for a 0.45-point top-1 loss; at batch 1 the weights read per inference fall in the same ratio (3.8$\times$ less weight traffic; a MODEL estimate from the stored weight size, not a measured memory-bus count). On CIFAR-100 the ResNet-18 shrinks from 45.0 to 11.4\,MB and its single-thread latency falls from 19.3 to 5.5\,ms for a 0.14-point top-1 loss. Quantization does not change how any rule behaves under corruption: the regressor's seed-mean coverage and worst-condition coverage move by less than 0.005 between FP32 and INT8 (by at most 0.009 in a single seed), every rule keeps its covered or missed status (Table~\ref{tab:rel}, the two CIFAR source columns), and RTC-FC's margin is infinite at both precisions. On the Food ResNet-50, thresholds fitted on FP32 outputs carry over to INT8 without recalibration (EVIDENCE.md, section 9.5). What INT8 changes is the cost of the network, not the reliability of the rule; test-time adaptation, by contrast, is not available on the integer model at all.
+
+\begin{table}[t]
+\centering
+\small
+\caption{INT8 deployment (MEASURED, one CPU thread on g4dn host CPUs; mean $\pm$ sd over 3 seeds; the CIFAR seeds ran on two host types, which accounts for part of the latency spread). Coverage rows: the regressor shape without margin on the CIFAR source model, all 75 conditions (RTC-FC's margin is infinite at both precisions).}
+\label{tab:int8}
+\begin{tabular}{lcc}
+\toprule
+& FP32 & INT8 \\
+\midrule
+\tabinput{tables/int8}
+\bottomrule
+\end{tabular}
+\end{table}

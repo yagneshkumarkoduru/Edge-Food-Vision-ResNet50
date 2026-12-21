@@ -25,6 +25,10 @@ Reads `results/food101c/v2_rescore/` and writes `paper/tables/*.tex|*.md`,
 | Table 7 (per family) | `tables/family.tex` | `bench_test_*`, `meta_margin_*` |
 | Figure 1 | `figures/frontier_r50.pdf` | `curves_ft_*.npz`, `bench_test_ft_*`, `meta_margin_ft_*` |
 | Tables in Appendix (ViT ablation, source ViT) | `tables/ablation_vit.tex`, `tables/main_src_vit.tex` | `ftvit` files |
+| Reliability table and figure | `tables/reliability.tex`, `figures/reliability.pdf` | all `bench_test_*`, `meta_margin_*` files of the seven settings |
+| CIFAR-100-C table and appendix tables | `tables/main_eta_c100.tex`, `tables/main_src_c100q.tex`, `tables/main_src_c100.tex`, `tables/ablation_c100*.tex` | `c100` and `c100q` files |
+| Cost tables | `tables/rule_cost.tex`, `tables/eta_cost.tex` | `results/food101c/rule_cost.json`, `results/cifar100c/run_c100_seed*.json` |
+| INT8 table | `tables/int8.tex` | `results/food101c/v2/aggregate_v2.json`, `results/cifar100c/run_c100_seed*.json`, `c100*` bench files |
 
 ## 2. Result files from stored logits (CPU, about 1.5 hours for both models)
 
@@ -57,6 +61,22 @@ The CPU re-score reproduces the cloud runs' own tuning exactly (same window, lev
 coefficients to 1e-8 for seed 0) and adds the baselines written after the cloud runs
 (SAC-CP, EACP with tuned k, RTC without near families, matched curves). The cloud
 runs' original outputs are kept in `results/food101c/v2/`.
+
+## 2b. CIFAR-100-C (second dataset)
+
+GPU stage per seed (`src/cifar100c/run.py`, called by `cloud/c100_pipeline.sh`): downloads
+CIFAR-100 (cs.toronto.edu, MD5 eb9058c3a382ffc7106e4002c42a8d85) and CIFAR-100-C (zenodo
+record 3555552, MD5 11f0ed0f1191edbf9fa23466ae6021d3), trains the ResNet-18, writes FP32,
+ETA and INT8 logits and the cost probe (`results/cifar100c/run_c100_seed{s}.json`). About
+35 minutes per seed on a g4dn.xlarge. The CPU benchmarks then run exactly as in section 2
+with `CP_DATASET=cifar100` and checkpoints `c100_seed{s}` (FP32, with ETA) and
+`c100q_seed{s}` (INT8, add `--no-eta`). Runs: 20261221-020241 (seed 2, complete),
+20261221-031009 (seed 0) and 20261221-031032 (seed 1), both interrupted by spot after their
+GPU stage; their benchmarks were run on a CPU from the saved logits (`c100_logits_seed{s}.tgz`
+in each run's S3 output). Pilot 20261221-001835; interrupted runs without usable output:
+20261221-004802, 20261221-020209.
+
+Threshold-rule cost: `python -m src.food101c.rule_cost` (writes `results/food101c/rule_cost.json`).
 
 ## 3. Everything from the raw images (GPU)
 

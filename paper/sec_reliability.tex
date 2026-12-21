@@ -1,0 +1,22 @@
+\paragraph{Reliability across settings (Table~\ref{tab:rel}, Figure~\ref{fig:rel}).} A run is one setting (dataset, architecture, adaptation, precision) and one seed; it counts as covered when every one of its 75 corruption conditions reaches 0.90 coverage. No rule sees a test label. Over the 21 runs, RTC-FC covered every condition in 14, returned the all-class set in 6 and under-covered in 1 (Food ResNet-50 without adaptation, seed 0, one family at 0.864). The six vacuous runs are the CIFAR source model in FP32 and INT8: there one training family (single-frequency gratings, or concentric sine waves in one seed) cannot be brought to 0.90 by any margin in the offset range, its score is infinite, and with $\delta=0.1$ the margin is the largest score. This is a failure the user sees at calibration time, before deployment, and it is the honest output of the rule: no label-free rule covers every condition on that model (the best, QTC, reaches a worst condition of $0.867$). Every published rule under-covers silently in at least 12 of 21 runs; EACP with tuned $k$ covers every condition in 9 runs and QTC in 8. The price of RTC-FC is about twice the oracle's set size; on the runs where a published rule also covers every condition, RTC-FC's sets are smaller than tuned EACP's on Food ResNet-50 with ETA ($19.7$ against $23.1$) and without ($57.0$ against $63.4$) and smaller than QTC's on both ViT settings ($26.8$ against $31.7$, $29.5$ against $35.4$), but larger on CIFAR with ETA ($19.0$ against $14.2$ for tuned EACP and $17.0$ for QTC).
+
+\begin{table}[t]
+\centering
+\caption{Outcome of 21 runs (7 settings $\times$ 3 seeds) per label-free rule. Covered: every one of the 75 conditions at or above 0.90 with a non-trivial set; Vacuous: the set is (nearly) all classes; Missed: some condition below 0.90. Setting columns count covered runs. Size / oracle: mean set size over the per-condition oracle of the same run, averaged over non-vacuous runs. EACP is ECP on ETA-adapted outputs; ``$k$ tuned'' selects the exponent on the training families with the rule used for RTC. --: not applicable.}
+\label{tab:rel}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccccccc}
+\toprule
+Rule & Covered & Vacuous & Missed & \tabinput{tables/reliability_cols} & Size / oracle \\
+\midrule
+\tabinput{tables/reliability}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/reliability.pdf}
+\caption{Price against reliability for every label-free rule over the 21 runs. Left: share of runs in which every condition reaches 0.90 with a non-trivial set. Right: share of runs with a silent miss (some condition below 0.90). Price: mean set size over the per-condition oracle, non-vacuous runs.}
+\label{fig:rel}
+\end{figure}
