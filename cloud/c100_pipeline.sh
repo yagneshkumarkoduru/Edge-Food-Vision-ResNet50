@@ -1,0 +1,44 @@
+#!/bin/bash
+# CIFAR-100-C second dataset: data from the official sources, then per seed the GPU stage
+# (src/cifar100c/run.py) followed by the CPU benchmark (bench via rescore_cpu, family margin,
+# per-condition curves) for the FP32+ETA model and the INT8 model, in the background.
+# Env: SEEDS (default "0 1 2"), FOOD_PILOT (1 = tiny pipeline test), RUN_OUT, RUN_DATA.
+set -euo pipefail
+SEEDS=${SEEDS:-"0 1 2"}
+export CP_DATASET=cifar100 PYTHONUNBUFFERED=1
+D=/opt/run/c100data; C=/opt/run/c100cache
+mkdir -p "$D" "$C" "$RUN_OUT/results"
+export FOOD101_CACHE=$C RESULTS_ROOT=$RUN_OUT
+T0=$(date +%s)
+stage() { echo "=== [$(( $(date +%s) - T0 ))s] $*"; echo "$(( $(date +%s) - T0 )) $*" >> "$RUN_OUT/stage_times.txt"; }
+stage data
+curl -sSL -o "$D/c100.tgz" https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz
+echo "eb9058c3a382ffc7106e4002c42a8d85  $D/c100.tgz" | md5sum -c -
+tar xzf "$D/c100.tgz" -C "$D" && rm "$D/c100.tgz"
+curl -sSL -o "$D/c100c.tar" "https://zenodo.org/records/3555552/files/CIFAR-100-C.tar?download=1"
+echo "11f0ed0f1191edbf9fa23466ae6021d3  $D/c100c.tar" | md5sum -c -
+tar xf "$D/c100c.tar" -C "$D" && rm "$D/c100c.tar"
+ls "$D" "$D/CIFAR-100-C" | head -30
+bench() {   # CPU benchmark for one seed, both models
+  local s=$1
+  OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -m src.food101c.rescore_cpu --ckpt c100_seed$s --seed $s --protocol testpool > "$RUN_OUT/bench_c100_$s.log" 2>&1
+  OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -m src.food101c.meta_margin --ckpt c100_seed$s --seed $s --protocol testpool >> "$RUN_OUT/bench_c100_$s.log" 2>&1
+  OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -m src.food101c.curves_cpu --ckpt c100_seed$s --seed $s --protocol testpool >> "$RUN_OUT/bench_c100_$s.log" 2>&1
+  OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -m src.food101c.rescore_cpu --ckpt c100q_seed$s --seed $s --protocol testpool --no-eta > "$RUN_OUT/bench_c100q_$s.log" 2>&1
+  OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -m src.food101c.meta_margin --ckpt c100q_seed$s --seed $s --protocol testpool >> "$RUN_OUT/bench_c100q_$s.log" 2>&1
+  OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -m src.food101c.curves_cpu --ckpt c100q_seed$s --seed $s --protocol testpool >> "$RUN_OUT/bench_c100q_$s.log" 2>&1
+  echo "bench seed $s done" >> "$RUN_OUT/stage_times.txt"
+}
+PIDS=""
+for s in $SEEDS; do
+  stage "gpu seed $s"
+  python -m src.cifar100c.run --seed "$s" --data "$D"
+  stage "bench seed $s (background)"
+  bench "$s" & PIDS="$PIDS $!"
+done
+stage "waiting for benches"
+for p in $PIDS; do wait "$p" || echo "bench pid $p failed"; done
+# keep the logits (small) for a local re-score
+tar czf "$RUN_OUT/c100_logits.tgz" -C "$C" --exclude "*.pt" .
+stage done
+python -c "import json,os;json.dump({'status':'ok','stage_times':open(os.environ['RUN_OUT']+'/stage_times.txt').read().split(chr(10))},open(os.environ['RUN_OUT']+'/summary.json','w'),indent=1)"

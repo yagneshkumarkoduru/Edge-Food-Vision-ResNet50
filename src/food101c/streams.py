@@ -38,6 +38,20 @@ CFG = {
 }
 
 
+# Second dataset (2026-12-21): CIFAR-100 / CIFAR-100-C. A fixed split of the 10,000 test images
+# into a calibration pool P (4,000 images, protocol B fitting) and an evaluation set E (6,000);
+# every evaluation stream is drawn from E only, so P is disjoint from every evaluation image.
+DATASET = os.environ.get("CP_DATASET", "food101")
+if DATASET == "cifar100":
+    CFG = {
+        "test": {"n": 10000, "n_clean": 1000, "n_shift": 512 if PILOT else 5000, "offset": 10_000},
+        "val": {"n": 0, "n_clean": 0, "n_shift": 0, "offset": 20_000},
+        "testcal": {"n_clean": 500, "n_shift": 512 if PILOT else 3500, "offset": 30_000},
+    }
+    _C100_SPLIT = np.random.default_rng(2026).permutation(10000)
+    C100_POOL, C100_EVAL = np.sort(_C100_SPLIT[:4000]), np.sort(_C100_SPLIT[4000:])
+
+
 def base_split(split):
     """Image array / label split behind a stream split."""
     return "test" if split == "testcal" else split
@@ -49,12 +63,17 @@ def n_clean(split):
 
 def _test_streams(seed):
     c = CFG["test"]
+    if DATASET == "cifar100":
+        perm = C100_EVAL[np.random.default_rng(c["offset"] + seed).permutation(len(C100_EVAL))]
+        return perm[:c["n_clean"]], perm[c["n_clean"]:c["n_clean"] + c["n_shift"]]
     perm = np.random.default_rng(c["offset"] + seed).permutation(c["n"])
     return perm[:c["n_clean"]], perm[c["n_clean"]:c["n_clean"] + c["n_shift"]]
 
 
 def calibration_pool():
     """Protocol-B pool: test indices never used by any test stream of POOL_SEEDS (sorted)."""
+    if DATASET == "cifar100":
+        return C100_POOL
     used = np.unique(np.concatenate([np.concatenate(_test_streams(s)) for s in POOL_SEEDS]))
     return np.setdiff1d(np.arange(CFG["test"]["n"]), used)
 

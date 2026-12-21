@@ -87,7 +87,7 @@ def main():
     out = {"experiment": "meta_margin", "tag": "MEASURED", "environment": env_info(), "checkpoint": args.ckpt,
            "seed": args.seed, "alpha": ALPHA, "delta": DELTA, "protocol_name": args.protocol, "tau_D": tau_D,
            "rule": __doc__, "kinds": {}}
-    for kind in ["src", "eta"]:
+    for kind in [k for k in ("src", "eta") if k in tuned["rtc"]]:
         W = tuned["rtc"][kind].window
         cl = bench.conds(fit)
         streams = {k: st.stream(fit, k[0], k[1], kind) for k in cl}
