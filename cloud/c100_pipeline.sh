@@ -40,12 +40,14 @@ PIDS=""
 for s in $SEEDS; do
   stage "gpu seed $s"
   python -m src.cifar100c.run --seed "$s" --data "$D"
+  # keep this seed's logits in the synced output at once (a spot interruption lost them in 20261221-004802)
+  tar czf "$RUN_OUT/c100_logits_seed$s.tgz" -C "$C" logits_c100_seed$s logits_c100q_seed$s eta_c100_seed$s test_labels.npy val_labels.npy
   stage "bench seed $s (background)"
-  bench "$s" & PIDS="$PIDS $!"
+  nice -n 10 bash -c "$(declare -f bench); bench $s" & PIDS="$PIDS $!"
 done
 stage "waiting for benches"
 for p in $PIDS; do wait "$p" || echo "bench pid $p failed"; done
-# keep the logits (small) for a local re-score
-tar czf "$RUN_OUT/c100_logits.tgz" -C "$C" --exclude "*.pt" .
+# fitted RTC models (small) for a local re-score
+tar czf "$RUN_OUT/c100_rtc_pickles.tgz" -C "$C" $(cd "$C" && ls rtc_*.pkl)
 stage done
 python -c "import json,os;json.dump({'status':'ok','stage_times':open(os.environ['RUN_OUT']+'/stage_times.txt').read().split(chr(10))},open(os.environ['RUN_OUT']+'/summary.json','w'),indent=1)"
